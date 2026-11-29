@@ -363,9 +363,13 @@ function csvCell(value) {
 }
 
 function requestsToCsv(jobs) {
-    const lines = [["Sample code", "Sample type", "Pickup", "Destination", "Status", "Courier", "Priority", "Deadline (UTC)", "Open issues"]];
+    const lines = [["Sample code", "Sample type", "Pickup", "Destination", "Status", "Courier", "Priority", "Deadline (UTC)", "Open issues", "Planned containers", "Picked up containers", "Accepted containers"]];
     for (const job of jobs) {
-        lines.push([job.sample_code, sampleTypeLabels[job.sample_type], job.origin, job.destination, statusLabels[job.status], job.courier_name, job.priority, job.due_at, job.open_incidents]);
+        lines.push([
+            job.sample_code, sampleTypeLabels[job.sample_type], job.origin, job.destination, statusLabels[job.status],
+            job.courier_name, job.priority, job.due_at, job.open_incidents,
+            job.container_count, job.picked_up_count, job.received_count,
+        ]);
     }
     return lines.map((line) => line.map(csvCell).join(",")).join("\r\n");
 }
