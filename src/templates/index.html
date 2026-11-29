@@ -19,6 +19,18 @@
         <button type="button" class="summary-item stage-tile complete" data-queue-status="received" aria-pressed="false"><span>Received</span><strong id="received-count">—</strong></button>
     </section>
 
+    <details class="queue">
+        <summary class="queue-message">Courier workload</summary>
+        <div class="queue-scroll" id="courier-workload-table" hidden>
+            <table>
+                <caption class="visually-hidden">Open assignments by courier</caption>
+                <thead><tr><th scope="col">Courier</th><th scope="col">Active</th><th scope="col">In transit</th><th scope="col">Overdue</th></tr></thead>
+                <tbody id="courier-workload-rows"></tbody>
+            </table>
+        </div>
+        <p id="courier-workload-empty" class="queue-message muted" hidden>No couriers have registered.</p>
+    </details>
+
     <section class="queue" aria-labelledby="queue-heading">
         <div class="queue-heading">
             <div><h2 id="queue-heading">Transport requests</h2><p id="result-count" role="status">Loading requests…</p></div>
