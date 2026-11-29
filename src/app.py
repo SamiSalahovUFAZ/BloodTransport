@@ -170,6 +170,28 @@ def create_app(database_path=None):
             note="Courier: " + courier["username"],
         )
 
+    @app.post("/api/transport-requests/batch-assign")
+    @role_required("dispatcher")
+    def assign_transport_batch():
+        data = request.get_json(silent=True)
+        entries = data.get("requests") if isinstance(data, dict) else None
+        if not isinstance(entries, list) or not 1 <= len(entries) <= 50:
+            return jsonify(error="Select 1–50 requests."), 400
+        seen = set()
+        for entry in entries:
+            if not isinstance(entry, dict):
+                return jsonify(error="Invalid request selection."), 400
+            request_id = entry.get("id")
+            revision = entry.get("revision")
+            if not isinstance(request_id, str) or not 1 <= len(request_id) <= 80 or type(revision) is not int or revision < 0 or request_id in seen:
+                return jsonify(error="Invalid or duplicate request selection."), 400
+            seen.add(request_id)
+        name = data.get("courier_name")
+        courier = accounts.find(name.strip()) if isinstance(name, str) else None
+        if courier is None or courier["role"] != "courier":
+            return jsonify(error="Select a registered courier."), 400
+        return jsonify(results=repository.assign_batch(entries, courier["username"], g.account["username"]))
+
     @app.patch("/api/transport-requests/<request_id>/status")
     @role_required("courier")
     def change_transport_status(request_id):

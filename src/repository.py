@@ -163,6 +163,29 @@ class TransportRequestRepository:
 
         return self._request_from_row(row)
 
+    def assign_batch(self, entries, courier, actor):
+        results = []
+        with closing(sqlite3.connect(self.database_path)) as connection, connection:
+            connection.row_factory = sqlite3.Row
+            connection.execute("BEGIN IMMEDIATE")
+            for entry in entries:
+                request_id = entry["id"]
+                row = connection.execute(
+                    "SELECT status, revision FROM transport_requests WHERE id = ?", (request_id,),
+                ).fetchone()
+                if row is None or row["status"] != "pending" or row["revision"] != entry["revision"]:
+                    results.append({"id": request_id, "assigned": False, "reason": "Request changed or is no longer awaiting assignment."})
+                    continue
+                connection.execute("""
+                    UPDATE transport_requests SET status = 'assigned', courier_name = ?, revision = revision + 1
+                    WHERE id = ?
+                """, (courier, request_id))
+                publish_transport_event(connection, TransportEvent(
+                    request_id, "pending", "assigned", actor, note="Batch assignment: " + courier,
+                ))
+                results.append({"id": request_id, "assigned": True})
+        return results
+
     def history(self, request_id):
         with closing(sqlite3.connect(self.database_path)) as connection:
             connection.row_factory = sqlite3.Row

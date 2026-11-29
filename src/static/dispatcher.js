@@ -22,6 +22,8 @@ const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyl
 const requestDialog = byId("request-dialog");
 const assignDialog = byId("assign-dialog");
 const detailsDialog = byId("details-dialog");
+const batchDialog = byId("batch-dialog");
+const batchSelection = new Map();
 let requests = [];
 let visibleRequests = [];
 let activeRequestId;
@@ -90,6 +92,22 @@ function rowFor(job) {
     sample.scope = "row";
     sample.append(element("strong", job.sample_code), element("span", job.origin + " → " + job.destination, "route"));
     sample.append(element("span", sampleTypeLabels[job.sample_type] || "Unspecified", "route"));
+    if (job.status === "pending") {
+        const checkbox = element("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = batchSelection.has(job.id);
+        const label = element("label", "", "batch-option");
+        label.append(checkbox, element("span", "Select " + job.sample_code));
+        checkbox.addEventListener("change", () => {
+            if (checkbox.checked && batchSelection.size < 50) batchSelection.set(job.id, job);
+            else {
+                checkbox.checked = false;
+                batchSelection.delete(job.id);
+            }
+            updateBatchButton();
+        });
+        sample.append(label);
+    }
     if (job.open_incidents) {
         sample.append(element("span", job.open_incidents + (job.open_incidents === 1 ? " open issue" : " open issues"), "issue-note"));
     }
@@ -147,9 +165,16 @@ function renderQueue() {
     byId("empty").textContent = requests.length ? "No requests match these filters." : "No requests yet. Create your first transport request.";
     byId("result-count").textContent = visibleRequests.length + " of " + requests.length + " requests";
     byId("export").disabled = !visibleRequests.length;
+    updateBatchButton();
     document.querySelectorAll("[data-queue-status]").forEach((tile) => {
         tile.setAttribute("aria-pressed", String(tile.dataset.queueStatus === byId("status-filter").value));
     });
+}
+
+function updateBatchButton() {
+    const control = byId("batch-open");
+    control.textContent = batchSelection.size ? "Assign selected (" + batchSelection.size + ")" : "Assign selected";
+    control.disabled = batchSelection.size === 0;
 }
 
 async function refreshQueue() {
@@ -335,12 +360,31 @@ function downloadCsv() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-for (const dialog of [requestDialog, assignDialog, detailsDialog]) {
+for (const dialog of [requestDialog, assignDialog, detailsDialog, batchDialog]) {
     dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());
     dialog.addEventListener("cancel", (event) => {
         if (dialog.querySelector('button[type="submit"]:disabled')) event.preventDefault();
     });
 }
+byId("batch-open").addEventListener("click", () => {
+    byId("batch-form").reset();
+    showError(byId("batch-form").querySelector("[data-error]"));
+    byId("batch-preview").textContent = Array.from(batchSelection.values(), (job) => job.sample_code).join(", ");
+    batchDialog.showModal();
+});
+formHandler(byId("batch-form"), async (data) => {
+    const entries = Array.from(batchSelection.values(), ({id, revision}) => ({id, revision}));
+    const response = await api(endpoint + "/batch-assign", "POST", {...data, requests: entries});
+    const failures = response.results.filter((entry) => !entry.assigned);
+    const skipped = failures.map((entry) => batchSelection.get(entry.id).sample_code + ": " + entry.reason);
+    const result = byId("batch-result");
+    result.textContent = "Assigned " + (response.results.length - failures.length) + " of " + response.results.length + "." +
+        (skipped.length ? " Skipped: " + skipped.join(" ") : "");
+    result.hidden = false;
+    batchSelection.clear();
+    batchDialog.close();
+    await refreshQueue();
+});
 detailsDialog.addEventListener("close", () => { latestDetails += 1; });
 byId("new-request").addEventListener("click", () => openPlan());
 formHandler(byId("request-form"), async (data) => {
