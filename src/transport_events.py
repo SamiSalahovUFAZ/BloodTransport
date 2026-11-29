@@ -23,7 +23,7 @@ def record_history(connection, event):
 
 def report_handoff_issue(connection, event):
     description = event.pickup_issue
-    if event.receipt_condition == "issue":
+    if event.receipt_condition in ("issue", "partial"):
         description = event.receipt_note
     if description:
         connection.execute("""

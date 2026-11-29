@@ -138,3 +138,46 @@ def test_transport_planning_changes_and_handoff(tmp_path):
     assert dispatcher.post(another_url + "/cancel", json={"reason": "Duplicate"}, headers=headers).json["status"] == "cancelled"
     events = dispatcher.get(another_url + "/history").json["history"]
     assert events[-1]["note"] == "Cancelled: Duplicate"
+
+
+def test_partial_receipt_uses_actual_pickup_count(tmp_path):
+    database = tmp_path / "partial.sqlite3"
+    app = create_app(database)
+    accounts = AccountRepository(database)
+    headers = {"X-CSRF-Token": "test-token"}
+
+    def sign_in(username, role, facility=None):
+        accounts.create(username, "unused", role, facility)
+        client = app.test_client()
+        with client.session_transaction() as session:
+            session.update(username=username, csrf_token="test-token")
+        return client
+
+    dispatcher = sign_in("Sam", "dispatcher")
+    courier = sign_in("Alex", "courier")
+    lab = sign_in("Maya", "laboratory", "Lab")
+    base = "/api/transport-requests"
+    job = dispatcher.post(base, json={
+        "sample_code": "PART-01", "origin": "Clinic", "destination": "Lab", "container_count": 5,
+    }, headers=headers).json
+    url = f"{base}/{job['id']}"
+    assert dispatcher.post(url + "/assign", json={"courier_name": "Alex"}, headers=headers).status_code == 200
+    assert courier.patch(url + "/status", json={
+        "status": "picked_up", "picked_up_count": 3, "note": "Two containers were missing.",
+    }, headers=headers).status_code == 200
+    assert courier.patch(url + "/status", json={"status": "delivered"}, headers=headers).status_code == 200
+
+    receipt = {"condition": "partial", "note": "One container had a damaged seal."}
+    for count in (None, 0, 3, 4):
+        assert lab.post(url + "/receipt", json={**receipt, "received_count": count}, headers=headers).status_code == 400
+    assert lab.post(url + "/receipt", json={"condition": "partial", "received_count": 2}, headers=headers).status_code == 400
+    assert lab.post(url + "/receipt", json={"condition": "accepted", "received_count": 2}, headers=headers).status_code == 400
+
+    response = lab.post(url + "/receipt", json={**receipt, "received_count": 2}, headers=headers)
+    assert response.status_code == 200
+    assert response.json["received_count"] == 2
+    assert response.json["receipt_condition"] == "partial"
+    assert dispatcher.get(url).json["status"] == "received"
+    events = dispatcher.get(url + "/history").json
+    assert events["history"][-1]["note"] == "Accepted 2 of 3 containers."
+    assert [(issue["reported_by"], issue["description"]) for issue in events["incidents"] if issue["reported_by"] == "Maya"] == [("Maya", receipt["note"])]
