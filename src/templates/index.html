@@ -25,6 +25,8 @@
             <div class="queue-actions">
                 <button id="refresh" type="button" class="secondary">Refresh</button>
                 <button id="export" type="button" class="secondary" disabled>Export CSV</button>
+                <button id="batch-select-visible" type="button" class="secondary" disabled>Select visible pending</button>
+                <button id="batch-clear" type="button" class="secondary" disabled>Clear selection</button>
                 <button id="batch-open" type="button" class="secondary" disabled>Assign selected</button>
             </div>
         </div>
@@ -65,6 +67,7 @@
             </label>
         </div>
         <p id="queue-error" class="error queue-message" role="alert" hidden></p>
+        <p id="batch-selection-count" class="queue-message muted" role="status"></p>
         <p id="batch-result" class="queue-message muted" role="status" hidden></p>
         <p id="empty" class="queue-message muted" hidden></p>
         <div class="queue-scroll" id="queue-table" hidden>
