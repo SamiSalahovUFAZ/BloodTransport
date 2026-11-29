@@ -154,6 +154,7 @@ async function loadDetails() {
     id("role-dialog-description").textContent = description.filter(Boolean).join(" · ");
     const plan = [
         ["Containers", String(job.container_count)],
+        ["Collected at pickup", job.picked_up_count == null ? "" : String(job.picked_up_count)],
         ["Scheduled pickup", stamp(job.pickup_at)],
         ["Delivery deadline", stamp(job.due_at)],
         ["Pickup contact", job.pickup_contact],
@@ -166,6 +167,12 @@ async function loadDetails() {
     if (lab) id("receipt-form").hidden = job.status !== "delivered";
     else {
         id("handoff-form").hidden = !["assigned", "picked_up"].includes(job.status);
+        const pickup = job.status === "assigned";
+        const count = id("handoff-form").elements.picked_up_count;
+        id("pickup-count-field").hidden = !pickup;
+        count.disabled = !pickup;
+        count.required = pickup;
+        if (pickup && !count.value) count.value = job.container_count;
         id("handoff-submit").textContent = job.status === "assigned" ? "Confirm pickup" : "Confirm delivery";
     }
     const data = await api(endpoint + "/" + job.id + "/history");
@@ -243,6 +250,7 @@ if (lab) {
         perform(async () => {
             await api(endpoint + "/" + job.id + "/status", "PATCH", {
                 status, note: form.elements.note.value, revision: job.revision,
+                ...(status === "picked_up" ? {picked_up_count: Number(form.elements.picked_up_count.value)} : {}),
             });
             form.reset();
             await refresh();
