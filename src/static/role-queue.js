@@ -202,6 +202,28 @@ async function perform(work, error) {
     }
 }
 
+
+function updateReceiptCount(form) {
+    const job = jobs.find((item) => item.id === selectedId);
+    if (!job || job.status !== "delivered") return;
+    const expected = job.picked_up_count ?? job.container_count;
+    const count = form.elements.received_count;
+    const accepted = count.valueAsNumber;
+    const condition = form.elements.condition.value;
+    const note = form.elements.note;
+    count.max = expected;
+    const mismatch = condition === "accepted" && accepted !== expected;
+    const invalidPartial = condition === "partial" && !(accepted > 0 && accepted < expected);
+    const hint = mismatch ? "For a count difference, choose partial receipt or received with issue."
+        : invalidPartial ? "Partial receipt requires at least one, but fewer than all collected containers."
+            : "";
+    count.setCustomValidity(hint);
+    note.required = condition !== "accepted";
+    note.setCustomValidity(note.required && !note.value.trim() ? "Enter a receipt note explaining the issue." : "");
+    id("receipt-count-summary").textContent = "Collected: " + expected + " · Accepted: "
+        + (Number.isNaN(accepted) ? "—" : accepted) + "." + (hint ? " " + hint : "");
+}
+
 async function loadDetails() {
     const job = jobs.find((item) => item.id === selectedId);
     if (!job) return;
@@ -228,6 +250,7 @@ async function loadDetails() {
         const expected = job.picked_up_count ?? job.container_count;
         form.elements.received_count.max = expected;
         if (job.status === "delivered" && !form.elements.received_count.value) form.elements.received_count.value = expected;
+        updateReceiptCount(form);
     }
     else {
         id("handoff-form").hidden = !["assigned", "picked_up"].includes(job.status);
@@ -300,10 +323,10 @@ id("role-issue-form").addEventListener("submit", (event) => {
 });
 if (lab) {
     const form = id("receipt-form");
-    form.elements.condition.addEventListener("change", () => {
-        form.elements.note.required = form.elements.condition.value !== "accepted";
-    });
-    form.addEventListener("reset", () => { form.elements.note.required = false; });
+    form.elements.condition.addEventListener("change", () => updateReceiptCount(form));
+    for (const name of ["received_count", "note"]) {
+        form.elements[name].addEventListener("input", () => updateReceiptCount(form));
+    }
     form.addEventListener("submit", (event) => {
         event.preventDefault();
         const data = Object.fromEntries(new FormData(form));

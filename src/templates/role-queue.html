@@ -53,7 +53,8 @@
     <form id="receipt-form" class="dialog-form receipt-panel" hidden>
         <h3>Record receipt</h3>
         <label>Receipt outcome <select name="condition"><option value="accepted">Accepted</option><option value="issue">Received with issue</option><option value="partial">Partial receipt</option></select></label>
-        <label>Containers accepted <input name="received_count" type="number" min="0" required></label>
+        <label>Containers accepted <input name="received_count" type="number" min="0" aria-describedby="receipt-count-summary" required></label>
+        <p id="receipt-count-summary" class="muted" role="status"></p>
         <label>Receipt note <textarea name="note" rows="2" maxlength="500" placeholder="Required when reporting an issue"></textarea></label>
         <button type="submit">Confirm receipt</button>
     </form>
