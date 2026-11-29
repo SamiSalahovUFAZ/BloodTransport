@@ -11,6 +11,7 @@ class TransportEvent:
     note: Optional[str] = None
     receipt_condition: Optional[str] = None
     receipt_note: Optional[str] = None
+    pickup_issue: Optional[str] = None
 
 
 def record_history(connection, event):
@@ -20,15 +21,18 @@ def record_history(connection, event):
     """, (event.request_id, event.previous_status, event.status, event.actor, event.note))
 
 
-def report_receipt_issue(connection, event):
+def report_handoff_issue(connection, event):
+    description = event.pickup_issue
     if event.receipt_condition == "issue":
+        description = event.receipt_note
+    if description:
         connection.execute("""
             INSERT INTO transport_incidents (request_id, description, reported_by)
             VALUES (?, ?, ?)
-        """, (event.request_id, event.receipt_note, event.actor))
+        """, (event.request_id, description, event.actor))
 
 
-SUBSCRIBERS = (record_history, report_receipt_issue)
+SUBSCRIBERS = (record_history, report_handoff_issue)
 
 
 def publish_transport_event(connection, event):

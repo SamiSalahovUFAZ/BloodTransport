@@ -118,6 +118,20 @@ def test_transport_planning_changes_and_handoff(tmp_path):
     assert dispatcher.post(url + "/assign", json={"courier_name": "Alex"}, headers=headers).status_code == 409
     assert second.get(url + "/history").json["history"][-1]["note"] == pickup["note"]
 
+    another_pickup = dispatcher.post(base, json={**plan, "sample_code": "RUN-COUNT"}, headers=headers).json
+    pickup_url = f"{base}/{another_pickup['id']}"
+    dispatcher.post(pickup_url + "/assign", json={"courier_name": "Lee"}, headers=headers)
+    handoff = {"status": "picked_up", "picked_up_count": 2}
+    assert second.patch(pickup_url + "/status", json=handoff, headers=headers).status_code == 400
+    collected = second.patch(
+        pickup_url + "/status", json={**handoff, "note": "One container missing."}, headers=headers,
+    )
+    assert collected.status_code == 200
+    assert collected.json["picked_up_count"] == 2
+    pickup_history = dispatcher.get(pickup_url + "/history").json
+    assert pickup_history["history"][-1]["note"].startswith("Picked up 2 of 3")
+    assert pickup_history["incidents"][0]["reported_by"] == "Lee"
+
     another = dispatcher.post(base, json={**plan, "sample_code": "RUN-002"}, headers=headers).json
     another_url = f"{base}/{another['id']}"
     assert dispatcher.post(another_url + "/cancel", json={"reason": " "}, headers=headers).status_code == 400
