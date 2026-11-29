@@ -22,6 +22,9 @@ const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyl
 const requestDialog = byId("request-dialog");
 const assignDialog = byId("assign-dialog");
 const detailsDialog = byId("details-dialog");
+const batchDialog = byId("batch-dialog");
+const batchSelection = new Map();
+const batchLimit = 50;
 let requests = [];
 let visibleRequests = [];
 let activeRequestId;
@@ -84,12 +87,55 @@ function renderSummary() {
     byId("received-count").textContent = count((job) => job.status === "received");
 }
 
+function courierWorkload(jobs, names, now = Date.now()) {
+    const totals = new Map(names.map((name) => [name, {name, active: 0, inTransit: 0, overdue: 0}]));
+    for (const job of jobs) {
+        const entry = totals.get(job.courier_name);
+        if (!entry || !["assigned", "picked_up"].includes(job.status)) continue;
+        entry.active += 1;
+        if (job.status === "picked_up") entry.inTransit += 1;
+        if (job.due_at && Date.parse(job.due_at) < now) entry.overdue += 1;
+    }
+    return [...totals.values()].sort((a, b) => b.overdue - a.overdue || b.active - a.active || a.name.localeCompare(b.name));
+}
+
+function renderCourierWorkload() {
+    const options = byId("assign-form").elements.courier_name.options;
+    const names = Array.from(options, (option) => option.value).filter(Boolean);
+    const rows = courierWorkload(requests, names).map(({name, active, inTransit, overdue}) => {
+        const row = element("tr");
+        const label = element("th", name);
+        label.scope = "row";
+        row.append(label, ...[active, inTransit, overdue].map((value) => element("td", String(value))));
+        return row;
+    });
+    byId("courier-workload-rows").replaceChildren(...rows);
+    byId("courier-workload-table").hidden = rows.length === 0;
+    byId("courier-workload-empty").hidden = rows.length > 0;
+}
+
 function rowFor(job) {
     const row = document.createElement("tr");
     const sample = element("th");
     sample.scope = "row";
     sample.append(element("strong", job.sample_code), element("span", job.origin + " → " + job.destination, "route"));
     sample.append(element("span", sampleTypeLabels[job.sample_type] || "Unspecified", "route"));
+    if (job.status === "pending") {
+        const checkbox = element("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = batchSelection.has(job.id);
+        const label = element("label", "", "batch-option");
+        label.append(checkbox, element("span", "Select " + job.sample_code));
+        checkbox.addEventListener("change", () => {
+            if (checkbox.checked && batchSelection.size < batchLimit) batchSelection.set(job.id, job);
+            else {
+                checkbox.checked = false;
+                batchSelection.delete(job.id);
+            }
+            updateBatchButton();
+        });
+        sample.append(label);
+    }
     if (job.open_incidents) {
         sample.append(element("span", job.open_incidents + (job.open_incidents === 1 ? " open issue" : " open issues"), "issue-note"));
     }
@@ -147,10 +193,36 @@ function renderQueue() {
     byId("empty").textContent = requests.length ? "No requests match these filters." : "No requests yet. Create your first transport request.";
     byId("result-count").textContent = visibleRequests.length + " of " + requests.length + " requests";
     byId("export").disabled = !visibleRequests.length;
+    updateBatchButton();
     document.querySelectorAll("[data-queue-status]").forEach((tile) => {
         tile.setAttribute("aria-pressed", String(tile.dataset.queueStatus === byId("status-filter").value));
     });
 }
+
+function updateBatchButton() {
+    const control = byId("batch-open");
+    control.textContent = batchSelection.size ? "Assign selected (" + batchSelection.size + ")" : "Assign selected";
+    control.disabled = batchSelection.size === 0;
+    byId("batch-clear").disabled = control.disabled;
+    const remaining = visibleRequests.some((job) => job.status === "pending" && !batchSelection.has(job.id));
+    byId("batch-select-visible").disabled = !remaining || batchSelection.size >= batchLimit;
+    byId("batch-selection-count").textContent = batchSelection.size
+        ? batchSelection.size + " of " + batchLimit + " selected"
+        : "";
+}
+
+byId("batch-select-visible").addEventListener("click", () => {
+    const available = visibleRequests.filter((job) => job.status === "pending" && !batchSelection.has(job.id));
+    for (const job of available.slice(0, batchLimit - batchSelection.size)) {
+        batchSelection.set(job.id, job);
+    }
+    renderQueue();
+});
+
+byId("batch-clear").addEventListener("click", () => {
+    batchSelection.clear();
+    renderQueue();
+});
 
 async function refreshQueue() {
     const refresh = ++latestRefresh;
@@ -161,6 +233,7 @@ async function refreshQueue() {
         if (refresh !== latestRefresh) return;
         requests = data.requests;
         renderSummary();
+        renderCourierWorkload();
         renderQueue();
     } catch (error) {
         if (refresh === latestRefresh) {
@@ -318,9 +391,13 @@ function csvCell(value) {
 }
 
 function requestsToCsv(jobs) {
-    const lines = [["Sample code", "Sample type", "Pickup", "Destination", "Status", "Courier", "Priority", "Deadline (UTC)", "Open issues"]];
+    const lines = [["Sample code", "Sample type", "Pickup", "Destination", "Status", "Courier", "Priority", "Deadline (UTC)", "Open issues", "Planned containers", "Picked up containers", "Accepted containers"]];
     for (const job of jobs) {
-        lines.push([job.sample_code, sampleTypeLabels[job.sample_type], job.origin, job.destination, statusLabels[job.status], job.courier_name, job.priority, job.due_at, job.open_incidents]);
+        lines.push([
+            job.sample_code, sampleTypeLabels[job.sample_type], job.origin, job.destination, statusLabels[job.status],
+            job.courier_name, job.priority, job.due_at, job.open_incidents,
+            job.container_count, job.picked_up_count, job.received_count,
+        ]);
     }
     return lines.map((line) => line.map(csvCell).join(",")).join("\r\n");
 }
@@ -335,12 +412,31 @@ function downloadCsv() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-for (const dialog of [requestDialog, assignDialog, detailsDialog]) {
+for (const dialog of [requestDialog, assignDialog, detailsDialog, batchDialog]) {
     dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());
     dialog.addEventListener("cancel", (event) => {
         if (dialog.querySelector('button[type="submit"]:disabled')) event.preventDefault();
     });
 }
+byId("batch-open").addEventListener("click", () => {
+    byId("batch-form").reset();
+    showError(byId("batch-form").querySelector("[data-error]"));
+    byId("batch-preview").textContent = Array.from(batchSelection.values(), (job) => job.sample_code).join(", ");
+    batchDialog.showModal();
+});
+formHandler(byId("batch-form"), async (data) => {
+    const entries = Array.from(batchSelection.values(), ({id, revision}) => ({id, revision}));
+    const response = await api(endpoint + "/batch-assign", "POST", {...data, requests: entries});
+    const failures = response.results.filter((entry) => !entry.assigned);
+    const skipped = failures.map((entry) => batchSelection.get(entry.id).sample_code + ": " + entry.reason);
+    const result = byId("batch-result");
+    result.textContent = "Assigned " + (response.results.length - failures.length) + " of " + response.results.length + "." +
+        (skipped.length ? " Skipped: " + skipped.join(" ") : "");
+    result.hidden = false;
+    batchSelection.clear();
+    batchDialog.close();
+    await refreshQueue();
+});
 detailsDialog.addEventListener("close", () => { latestDetails += 1; });
 byId("new-request").addEventListener("click", () => openPlan());
 formHandler(byId("request-form"), async (data) => {

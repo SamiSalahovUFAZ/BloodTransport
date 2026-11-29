@@ -19,12 +19,27 @@
         <button type="button" class="summary-item stage-tile complete" data-queue-status="received" aria-pressed="false"><span>Received</span><strong id="received-count">—</strong></button>
     </section>
 
+    <details class="queue">
+        <summary class="queue-message">Courier workload</summary>
+        <div class="queue-scroll" id="courier-workload-table" hidden>
+            <table>
+                <caption class="visually-hidden">Open assignments by courier</caption>
+                <thead><tr><th scope="col">Courier</th><th scope="col">Active</th><th scope="col">In transit</th><th scope="col">Overdue</th></tr></thead>
+                <tbody id="courier-workload-rows"></tbody>
+            </table>
+        </div>
+        <p id="courier-workload-empty" class="queue-message muted" hidden>No couriers have registered.</p>
+    </details>
+
     <section class="queue" aria-labelledby="queue-heading">
         <div class="queue-heading">
             <div><h2 id="queue-heading">Transport requests</h2><p id="result-count" role="status">Loading requests…</p></div>
             <div class="queue-actions">
                 <button id="refresh" type="button" class="secondary">Refresh</button>
                 <button id="export" type="button" class="secondary" disabled>Export CSV</button>
+                <button id="batch-select-visible" type="button" class="secondary" disabled>Select visible pending</button>
+                <button id="batch-clear" type="button" class="secondary" disabled>Clear selection</button>
+                <button id="batch-open" type="button" class="secondary" disabled>Assign selected</button>
             </div>
         </div>
         <div class="queue-filters">
@@ -64,6 +79,8 @@
             </label>
         </div>
         <p id="queue-error" class="error queue-message" role="alert" hidden></p>
+        <p id="batch-selection-count" class="queue-message muted" role="status"></p>
+        <p id="batch-result" class="queue-message muted" role="status" hidden></p>
         <p id="empty" class="queue-message muted" hidden></p>
         <div class="queue-scroll" id="queue-table" hidden>
             <table>
@@ -111,6 +128,16 @@
         {% if not directory.couriers %}<p class="muted">A courier must register before they can be assigned.</p>{% endif %}
         <p class="error" data-error role="alert" hidden></p>
         <button type="submit">Save assignment</button>
+    </form>
+</dialog>
+
+<dialog id="batch-dialog" aria-labelledby="batch-title">
+    <div class="dialog-heading"><h2 id="batch-title">Assign selected requests</h2><button type="button" data-close class="secondary">Close</button></div>
+    <p id="batch-preview"></p>
+    <form id="batch-form" class="dialog-form">
+        <label>Courier <select name="courier_name" required><option value="">Choose a courier</option>{% for courier in directory.couriers %}<option>{{ courier }}</option>{% endfor %}</select></label>
+        <p data-error class="error" role="alert" hidden></p>
+        <button type="submit">Confirm assignment</button>
     </form>
 </dialog>
 
