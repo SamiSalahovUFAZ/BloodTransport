@@ -87,6 +87,33 @@ function renderSummary() {
     byId("received-count").textContent = count((job) => job.status === "received");
 }
 
+function courierWorkload(jobs, names, now = Date.now()) {
+    const totals = new Map(names.map((name) => [name, {name, active: 0, inTransit: 0, overdue: 0}]));
+    for (const job of jobs) {
+        const entry = totals.get(job.courier_name);
+        if (!entry || !["assigned", "picked_up"].includes(job.status)) continue;
+        entry.active += 1;
+        if (job.status === "picked_up") entry.inTransit += 1;
+        if (job.due_at && Date.parse(job.due_at) < now) entry.overdue += 1;
+    }
+    return [...totals.values()].sort((a, b) => b.overdue - a.overdue || b.active - a.active || a.name.localeCompare(b.name));
+}
+
+function renderCourierWorkload() {
+    const options = byId("assign-form").elements.courier_name.options;
+    const names = Array.from(options, (option) => option.value).filter(Boolean);
+    const rows = courierWorkload(requests, names).map(({name, active, inTransit, overdue}) => {
+        const row = element("tr");
+        const label = element("th", name);
+        label.scope = "row";
+        row.append(label, ...[active, inTransit, overdue].map((value) => element("td", String(value))));
+        return row;
+    });
+    byId("courier-workload-rows").replaceChildren(...rows);
+    byId("courier-workload-table").hidden = rows.length === 0;
+    byId("courier-workload-empty").hidden = rows.length > 0;
+}
+
 function rowFor(job) {
     const row = document.createElement("tr");
     const sample = element("th");
@@ -206,6 +233,7 @@ async function refreshQueue() {
         if (refresh !== latestRefresh) return;
         requests = data.requests;
         renderSummary();
+        renderCourierWorkload();
         renderQueue();
     } catch (error) {
         if (refresh === latestRefresh) {
