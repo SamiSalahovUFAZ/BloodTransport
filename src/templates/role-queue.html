@@ -38,8 +38,9 @@
     </form>
     {% if role_mode == "courier" %}
     <form id="handoff-form" class="dialog-form receipt-panel" hidden>
-        <label id="pickup-count-field" hidden>Containers picked up <input name="picked_up_count" type="number" min="1" max="999"></label>
-        <label>Handoff note <textarea name="note" rows="2" maxlength="500"></textarea></label>
+        <label id="pickup-count-field" hidden>Containers picked up <input name="picked_up_count" type="number" min="1" max="999" aria-describedby="pickup-count-summary"></label>
+        <p id="pickup-count-summary" class="muted" role="status" hidden></p>
+        <label>Handoff note <textarea name="note" rows="2" maxlength="500" aria-describedby="pickup-count-summary"></textarea></label>
         <button type="submit" id="handoff-submit">Record handoff</button>
     </form>
     {% endif %}
