@@ -72,6 +72,12 @@ function renderSummary() {
     }));
 }
 
+function isOverdue(job, now = Date.now()) {
+    const active = lab ? !["received", "cancelled", "delivered"].includes(job.status)
+        : ["assigned", "picked_up"].includes(job.status);
+    return active && Boolean(job.due_at) && Date.parse(job.due_at) < now;
+}
+
 function renderCard(job) {
     const card = node("article", "", "role-card");
     const heading = node("div", "", "role-card-heading");
@@ -85,7 +91,7 @@ function renderCard(job) {
     addFact("Deadline", stamp(job.due_at));
     if (job.pickup_at) addFact("Scheduled pickup", stamp(job.pickup_at));
     addFact("Containers", String(job.container_count));
-    if (job.due_at && !["received", "cancelled"].includes(job.status) && Date.parse(job.due_at) < Date.now()) {
+    if (isOverdue(job)) {
         addFact("Schedule", "Overdue");
     }
     if (lab) addFact("Courier", job.courier_name || "Unassigned");
@@ -109,10 +115,13 @@ function render() {
     const type = id("role-type").value;
     const condition = id("role-condition")?.value;
     const priority = id("role-priority")?.value;
+    const overdueOnly = id("role-deadline")?.value === "overdue";
+    const now = Date.now();
     const visible = jobs.filter((job) => (
         (!query || [job.sample_code, job.origin, job.destination].some((value) => value.toLowerCase().includes(query)))
         && (!stage || job.status === stage) && (!type || job.sample_type === type)
         && (!condition || job.receipt_condition === condition) && (!priority || job.priority === priority)
+        && (!overdueOnly || isOverdue(job, now))
     )).sort((a, b) => (
         stageKeys.indexOf(a.status) - stageKeys.indexOf(b.status)
         || (priorities[a.priority] ?? 2) - (priorities[b.priority] ?? 2)
@@ -240,7 +249,7 @@ for (const stage of stageKeys) {
     id("role-stage").append(option);
 }
 id("role-search").addEventListener("input", render);
-for (const name of ["role-stage", "role-type", "role-condition", "role-priority"]) id(name)?.addEventListener("change", render);
+for (const name of ["role-stage", "role-type", "role-condition", "role-priority", "role-deadline"]) id(name)?.addEventListener("change", render);
 id("role-refresh").addEventListener("click", () => perform(refresh, id("role-error")));
 id("role-close").addEventListener("click", () => dialog.close());
 dialog.addEventListener("cancel", (event) => { if (busy) event.preventDefault(); });
