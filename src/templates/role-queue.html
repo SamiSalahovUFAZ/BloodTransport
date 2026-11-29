@@ -22,6 +22,7 @@
             <label>Priority <select id="role-priority"><option value="">All priorities</option><option value="critical">Critical</option><option value="urgent">Urgent</option><option value="standard">Standard</option></select></label>
             {% endif %}
         </div>
+        {% if role_mode == "laboratory" %}<p id="intake-totals" class="queue-message muted" aria-label="Intake outcomes for the filtered queue"></p>{% endif %}
         <p id="role-error" class="error queue-message" role="alert" hidden></p>
         <div id="role-cards" class="role-cards"></div>
     </section>
