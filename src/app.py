@@ -138,6 +138,21 @@ def create_app(database_path=None):
                 details["pickup_issue"] = status_note + " " + comment
             details["note"] = status_note + (" " + comment if comment else "")
 
+        if status == "received":
+            expected = current["picked_up_count"] or current["container_count"]
+            condition = details["receipt_condition"]
+            received = details.get("received_count")
+            if received is None and condition != "partial":
+                received = expected
+            if type(received) is not int or not 0 <= received <= expected:
+                return jsonify(error=f"Enter a received count from 0 to {expected}."), 400
+            if condition == "partial" and not 0 < received < expected:
+                return jsonify(error="Partial receipt requires at least one but fewer than all containers."), 400
+            if condition == "accepted" and received != expected:
+                return jsonify(error="Choose partial receipt or received with issue for a count difference."), 400
+            details["received_count"] = received
+            details["note"] = f"Accepted {received} of {expected} containers."
+
         updated = repository.change_status(
             current,
             status,
@@ -231,12 +246,13 @@ def create_app(database_path=None):
             return jsonify(error="Provide a JSON object."), 400
         condition = data.get("condition")
         note = data.get("note", "")
-        if condition not in ("accepted", "issue"):
+        if condition not in ("accepted", "issue", "partial"):
             return jsonify(error="Choose a receipt outcome."), 400
-        if not isinstance(note, str) or len(note.strip()) > 500 or (condition == "issue" and not note.strip()):
+        if not isinstance(note, str) or len(note.strip()) > 500 or (condition != "accepted" and not note.strip()):
             return jsonify(error="Enter a receipt note of up to 500 characters. A note is required for issues."), 400
         return apply_status_change(
-            request_id, "received", receipt_condition=condition, receipt_note=note.strip() or None,
+            request_id, "received", revision=data.get("revision"), receipt_condition=condition,
+            receipt_note=note.strip() or None, received_count=data.get("received_count"),
         )
 
     @app.get("/api/transport-requests/<request_id>/history")
