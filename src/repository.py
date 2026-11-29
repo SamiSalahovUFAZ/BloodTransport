@@ -40,6 +40,7 @@ class TransportRequestRepository:
                 ("delivery_contact", "TEXT NOT NULL DEFAULT ''"),
                 ("instructions", "TEXT NOT NULL DEFAULT ''"),
                 ("revision", "INTEGER NOT NULL DEFAULT 0"),
+                ("picked_up_count", "INTEGER"),
             ):
                 if name not in existing_columns:
                     connection.execute(
@@ -138,6 +139,7 @@ class TransportRequestRepository:
     def change_status(
         self, current, status, actor, *,
         courier_name=None, receipt_condition=None, receipt_note=None, note=None,
+        picked_up_count=None, pickup_issue=None,
     ):
         request_id = current["id"]
         with closing(sqlite3.connect(self.database_path)) as connection, connection:
@@ -146,15 +148,16 @@ class TransportRequestRepository:
                 UPDATE transport_requests
                 SET status = ?, courier_name = COALESCE(?, courier_name),
                     receipt_condition = COALESCE(?, receipt_condition),
-                    receipt_note = COALESCE(?, receipt_note), revision = revision + 1
+                    receipt_note = COALESCE(?, receipt_note), picked_up_count = COALESCE(?, picked_up_count),
+                    revision = revision + 1
                 WHERE id = ? AND revision = ?
-            """, (status, courier_name, receipt_condition, receipt_note, request_id, current["revision"]))
+            """, (status, courier_name, receipt_condition, receipt_note, picked_up_count, request_id, current["revision"]))
 
             if result.rowcount != 1:
                 return None
 
             publish_transport_event(connection, TransportEvent(
-                request_id, current["status"], status, actor, note, receipt_condition, receipt_note,
+                request_id, current["status"], status, actor, note, receipt_condition, receipt_note, pickup_issue,
             ))
 
             row = connection.execute(

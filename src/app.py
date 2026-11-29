@@ -128,6 +128,16 @@ def create_app(database_path=None):
         if not allows_transition(current["status"], status):
             return jsonify(error="Invalid status transition."), 409
 
+        count = details.get("picked_up_count")
+        if count is not None:
+            status_note = f"Picked up {count} of {current['container_count']} planned containers."
+            comment = details.get("note")
+            if count != current["container_count"]:
+                if not comment:
+                    return jsonify(error="Explain the pickup count difference in the handoff note."), 400
+                details["pickup_issue"] = status_note + " " + comment
+            details["note"] = status_note + (" " + comment if comment else "")
+
         updated = repository.change_status(
             current,
             status,
@@ -206,7 +216,12 @@ def create_app(database_path=None):
         note = data.get("note", "")
         if not isinstance(note, str) or len(note.strip()) > 500:
             return jsonify(error="Enter a handoff note of up to 500 characters."), 400
-        return apply_status_change(request_id, status, revision=data.get("revision"), note=note.strip() or None)
+        count = data.get("picked_up_count")
+        if count is not None and (status != "picked_up" or type(count) is not int or not 1 <= count <= 999):
+            return jsonify(error="Enter a pickup count from 1 to 999 when recording pickup."), 400
+        return apply_status_change(
+            request_id, status, revision=data.get("revision"), note=note.strip() or None, picked_up_count=count,
+        )
 
     @app.post("/api/transport-requests/<request_id>/receipt")
     @role_required("laboratory")
