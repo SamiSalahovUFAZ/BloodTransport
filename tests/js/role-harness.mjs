@@ -30,7 +30,7 @@ export function roleHarness(mode) {
         querySelector: () => ({content: "test"}), querySelectorAll: () => []};
     const role = vm.runInNewContext(script + `
         perform = () => {};
-        ({setJobs(next) { jobs = next; render(); }, openDetails, localPickupDay, isOverdue, courierQueueCsv,
+        ({setJobs(next) { jobs = next; render(); }, openDetails, localPickupDay, isOverdue, courierQueueCsv, laboratoryQueueCsv,
             validateReceipt(job, form) { selectedId = job.id; updateReceiptCount(form); }});
     `, {document});
     return {get, role};
