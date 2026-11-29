@@ -107,6 +107,14 @@ function renderCard(job) {
     return card;
 }
 
+function localPickupDay(timestamp) {
+    if (!timestamp) return "";
+    const date = new Date(timestamp);
+    if (Number.isNaN(date.getTime())) return "";
+    return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"),
+        String(date.getDate()).padStart(2, "0")].join("-");
+}
+
 function render() {
     renderSummary();
     const query = id("role-search").value.trim().toLowerCase();
@@ -115,12 +123,14 @@ function render() {
     const condition = id("role-condition")?.value;
     const priority = id("role-priority")?.value;
     const overdueOnly = id("role-deadline")?.value === "overdue";
+    const pickupDay = id("role-pickup-day")?.value;
     const now = Date.now();
     const visible = jobs.filter((job) => (
         (!query || [job.sample_code, job.origin, job.destination].some((value) => value.toLowerCase().includes(query)))
         && (!stage || job.status === stage) && (!type || job.sample_type === type)
         && (!condition || job.receipt_condition === condition) && (!priority || job.priority === priority)
         && (!overdueOnly || isOverdue(job, now))
+        && (!pickupDay || localPickupDay(job.pickup_at) === pickupDay)
     )).sort((a, b) => (
         stageKeys.indexOf(a.status) - stageKeys.indexOf(b.status)
         || (priorities[a.priority] ?? 2) - (priorities[b.priority] ?? 2)
@@ -226,7 +236,7 @@ for (const stage of stageKeys) {
     id("role-stage").append(option);
 }
 id("role-search").addEventListener("input", render);
-for (const name of ["role-stage", "role-type", "role-condition", "role-priority", "role-deadline"]) id(name)?.addEventListener("change", render);
+for (const name of ["role-stage", "role-type", "role-condition", "role-priority", "role-deadline", "role-pickup-day"]) id(name)?.addEventListener("change", render);
 id("role-refresh").addEventListener("click", () => perform(refresh, id("role-error")));
 id("role-close").addEventListener("click", () => dialog.close());
 dialog.addEventListener("cancel", (event) => { if (busy) event.preventDefault(); });
