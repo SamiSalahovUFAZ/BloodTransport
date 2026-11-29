@@ -16,6 +16,7 @@ const stages = new Map([
 const stageKeys = lab ? ["delivered", "picked_up", "assigned", "pending", "received", "cancelled"]
     : ["assigned", "picked_up", "delivered", "received", "cancelled"];
 const priorities = {critical: 0, urgent: 1, standard: 2};
+const receiptLabels = {accepted: "Accepted", issue: "Received with issue", partial: "Partial receipt"};
 const time = new Intl.DateTimeFormat("en", {dateStyle: "medium", timeStyle: "short"});
 let jobs = [];
 let visibleJobs = [];
@@ -97,7 +98,8 @@ function renderCard(job) {
     }
     if (lab) addFact("Courier", job.courier_name || "Unassigned");
     if (job.open_incidents) addFact("Open issues", String(job.open_incidents));
-    if (job.receipt_condition) addFact("Receipt", job.receipt_condition === "issue" ? "Received with issue" : "Accepted");
+    if (job.receipt_condition) addFact("Receipt", receiptLabels[job.receipt_condition]);
+    if (job.received_count != null) addFact("Containers accepted", String(job.received_count));
     card.append(facts);
     const actions = node("div", "", "row-actions");
     if (!lab && job.status === "assigned") actions.append(action("Mark as picked up", () => openDetails(job, true), ""));
@@ -123,6 +125,7 @@ function render() {
     const type = id("role-type").value;
     const condition = id("role-condition")?.value;
     const priority = id("role-priority")?.value;
+    const followUpOnly = id("role-follow-up")?.value === "follow-up";
     const overdueOnly = id("role-deadline")?.value === "overdue";
     const pickupDay = id("role-pickup-day")?.value;
     const now = Date.now();
@@ -132,6 +135,7 @@ function render() {
         && (!condition || job.receipt_condition === condition) && (!priority || job.priority === priority)
         && (!overdueOnly || isOverdue(job, now))
         && (!pickupDay || localPickupDay(job.pickup_at) === pickupDay)
+        && (!followUpOnly || job.receipt_condition === "partial" || job.open_incidents > 0)
     )).sort((a, b) => (
         stageKeys.indexOf(a.status) - stageKeys.indexOf(b.status)
         || (priorities[a.priority] ?? 2) - (priorities[b.priority] ?? 2)
@@ -140,6 +144,7 @@ function render() {
     visibleJobs = visible;
     const exportButton = id("role-export");
     if (exportButton) exportButton.disabled = visibleJobs.length === 0;
+    if (lab) renderIntakeTotals(visible);
     id("role-feedback").textContent = visible.length + " of " + jobs.length + (lab ? " samples" : " assignments");
     id("role-cards").replaceChildren(...(visible.length ? visible.map(renderCard) : [
         node("p", jobs.length ? "No records match these filters." : (lab ? "No samples are addressed to your laboratory yet." : "No transports have been assigned to you yet."), "queue-message muted")
@@ -166,6 +171,18 @@ function courierQueueCsv(records) {
     ]);
 }
 
+function laboratoryQueueCsv(records) {
+    return encodeQueueCsv([
+        ["Sample code", "Sample type", "Origin", "Laboratory", "Stage", "Receipt outcome",
+            "Planned containers", "Collected containers", "Accepted containers", "Open issues"],
+        ...records.map((job) => [
+            job.sample_code, types[job.sample_type], job.origin, job.destination, stages.get(job.status),
+            receiptLabels[job.receipt_condition], job.container_count, job.picked_up_count,
+            job.received_count, job.open_incidents,
+        ]),
+    ]);
+}
+
 function downloadRoleCsv(csv, filename) {
     const url = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
     const link = node("a");
@@ -173,6 +190,25 @@ function downloadRoleCsv(csv, filename) {
     link.download = filename;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function renderIntakeTotals(visible) {
+    let waiting = 0;
+    let accepted = 0;
+    let partial = 0;
+    let issue = 0;
+    for (const job of visible) {
+        if (job.status === "delivered") waiting += 1;
+        if (job.receipt_condition === "accepted") accepted += 1;
+        if (job.receipt_condition === "partial") partial += 1;
+        if (job.receipt_condition === "issue") issue += 1;
+    }
+    id("intake-totals").textContent = [
+        waiting + " ready for intake",
+        accepted + " accepted",
+        partial + " partial",
+        issue + " received with issue",
+    ].join(" · ");
 }
 
 async function refresh() {
@@ -198,6 +234,28 @@ async function perform(work, error) {
     }
 }
 
+
+function updateReceiptCount(form) {
+    const job = jobs.find((item) => item.id === selectedId);
+    if (!job || job.status !== "delivered") return;
+    const expected = job.picked_up_count ?? job.container_count;
+    const count = form.elements.received_count;
+    const accepted = count.valueAsNumber;
+    const condition = form.elements.condition.value;
+    const note = form.elements.note;
+    count.max = expected;
+    const mismatch = condition === "accepted" && accepted !== expected;
+    const invalidPartial = condition === "partial" && !(accepted > 0 && accepted < expected);
+    const hint = mismatch ? "For a count difference, choose partial receipt or received with issue."
+        : invalidPartial ? "Partial receipt requires at least one, but fewer than all collected containers."
+            : "";
+    count.setCustomValidity(hint);
+    note.required = condition !== "accepted";
+    note.setCustomValidity(note.required && !note.value.trim() ? "Enter a receipt note explaining the issue." : "");
+    id("receipt-count-summary").textContent = "Collected: " + expected + " · Accepted: "
+        + (Number.isNaN(accepted) ? "—" : accepted) + "." + (hint ? " " + hint : "");
+}
+
 async function loadDetails() {
     const job = jobs.find((item) => item.id === selectedId);
     if (!job) return;
@@ -208,6 +266,7 @@ async function loadDetails() {
     const plan = [
         ["Containers", String(job.container_count)],
         ["Collected at pickup", job.picked_up_count == null ? "" : String(job.picked_up_count)],
+        ["Accepted at receipt", job.received_count == null ? "" : String(job.received_count)],
         ["Scheduled pickup", stamp(job.pickup_at)],
         ["Delivery deadline", stamp(job.due_at)],
         ["Pickup contact", job.pickup_contact],
@@ -217,7 +276,14 @@ async function loadDetails() {
     id("role-plan").replaceChildren(...plan.filter(([, value]) => value).flatMap(([label, value]) => [
         node("dt", label), node("dd", value),
     ]));
-    if (lab) id("receipt-form").hidden = job.status !== "delivered";
+    if (lab) {
+        const form = id("receipt-form");
+        form.hidden = job.status !== "delivered";
+        const expected = job.picked_up_count ?? job.container_count;
+        form.elements.received_count.max = expected;
+        if (job.status === "delivered" && !form.elements.received_count.value) form.elements.received_count.value = expected;
+        updateReceiptCount(form);
+    }
     else {
         id("handoff-form").hidden = !["assigned", "picked_up"].includes(job.status);
         const pickup = job.status === "assigned";
@@ -269,11 +335,13 @@ for (const stage of stageKeys) {
     id("role-stage").append(option);
 }
 id("role-search").addEventListener("input", render);
-for (const name of ["role-stage", "role-type", "role-condition", "role-priority", "role-deadline", "role-pickup-day"]) id(name)?.addEventListener("change", render);
+for (const name of ["role-stage", "role-type", "role-condition", "role-priority", "role-deadline", "role-follow-up", "role-pickup-day"]) id(name)?.addEventListener("change", render);
 id("role-refresh").addEventListener("click", () => perform(refresh, id("role-error")));
 id("role-close").addEventListener("click", () => dialog.close());
 id("role-export")?.addEventListener("click", () => {
-    if (visibleJobs.length) downloadRoleCsv(courierQueueCsv(visibleJobs), "courier-assignments.csv");
+    if (!visibleJobs.length) return;
+    const csv = lab ? laboratoryQueueCsv(visibleJobs) : courierQueueCsv(visibleJobs);
+    downloadRoleCsv(csv, lab ? "laboratory-intake.csv" : "courier-assignments.csv");
 });
 dialog.addEventListener("cancel", (event) => { if (busy) event.preventDefault(); });
 id("role-issue-form").addEventListener("submit", (event) => {
@@ -289,13 +357,16 @@ id("role-issue-form").addEventListener("submit", (event) => {
 });
 if (lab) {
     const form = id("receipt-form");
-    form.elements.condition.addEventListener("change", () => {
-        form.elements.note.required = form.elements.condition.value === "issue";
-    });
-    form.addEventListener("reset", () => { form.elements.note.required = false; });
+    form.elements.condition.addEventListener("change", () => updateReceiptCount(form));
+    for (const name of ["received_count", "note"]) {
+        form.elements[name].addEventListener("input", () => updateReceiptCount(form));
+    }
     form.addEventListener("submit", (event) => {
         event.preventDefault();
         const data = Object.fromEntries(new FormData(form));
+        const job = jobs.find((item) => item.id === selectedId);
+        data.received_count = Number(data.received_count);
+        data.revision = job.revision;
         perform(async () => {
             await api(endpoint + "/" + selectedId + "/receipt", "POST", data);
             form.reset();
