@@ -19,6 +19,7 @@ const priorities = {critical: 0, urgent: 1, standard: 2};
 const receiptLabels = {accepted: "Accepted", issue: "Received with issue", partial: "Partial receipt"};
 const time = new Intl.DateTimeFormat("en", {dateStyle: "medium", timeStyle: "short"});
 let jobs = [];
+let visibleJobs = [];
 let selectedId = null;
 let busy = false;
 const handoffDrafts = new Map();
@@ -140,6 +141,9 @@ function render() {
         || (priorities[a.priority] ?? 2) - (priorities[b.priority] ?? 2)
         || (a.due_at ? Date.parse(a.due_at) : Infinity) - (b.due_at ? Date.parse(b.due_at) : Infinity)
     ));
+    visibleJobs = visible;
+    const exportButton = id("role-export");
+    if (exportButton) exportButton.disabled = visibleJobs.length === 0;
     if (lab) renderIntakeTotals(visible);
     id("role-feedback").textContent = visible.length + " of " + jobs.length + (lab ? " samples" : " assignments");
     id("role-cards").replaceChildren(...(visible.length ? visible.map(renderCard) : [
@@ -164,6 +168,34 @@ function renderIntakeTotals(visible) {
         partial + " partial",
         issue + " received with issue",
     ].join(" · ");
+}
+
+function encodeQueueCsv(rows) {
+    return rows.map((row) => row.map((value) => {
+        const raw = String(value ?? "");
+        const safe = /^\s*[=+\-@]|^[\t\r\n]/.test(raw) ? "'" + raw : raw;
+        return '"' + safe.replaceAll('"', '""') + '"';
+    }).join(",")).join("\r\n");
+}
+
+function courierQueueCsv(records) {
+    return encodeQueueCsv([
+        ["Sample code", "Pickup location", "Delivery location", "Stage", "Scheduled pickup (UTC)",
+            "Deadline (UTC)", "Planned containers", "Collected containers"],
+        ...records.map((job) => [
+            job.sample_code, job.origin, job.destination, stages.get(job.status), job.pickup_at,
+            job.due_at, job.container_count, job.picked_up_count,
+        ]),
+    ]);
+}
+
+function downloadRoleCsv(csv, filename) {
+    const url = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
+    const link = node("a");
+    link.href = url;
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 async function refresh() {
@@ -313,6 +345,9 @@ id("role-search").addEventListener("input", render);
 for (const name of ["role-stage", "role-type", "role-condition", "role-priority", "role-deadline", "role-follow-up", "role-pickup-day"]) id(name)?.addEventListener("change", render);
 id("role-refresh").addEventListener("click", () => perform(refresh, id("role-error")));
 id("role-close").addEventListener("click", () => dialog.close());
+id("role-export")?.addEventListener("click", () => {
+    if (visibleJobs.length) downloadRoleCsv(courierQueueCsv(visibleJobs), "courier-assignments.csv");
+});
 dialog.addEventListener("cancel", (event) => { if (busy) event.preventDefault(); });
 id("role-issue-form").addEventListener("submit", (event) => {
     event.preventDefault();

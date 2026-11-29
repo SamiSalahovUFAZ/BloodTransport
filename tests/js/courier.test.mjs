@@ -42,3 +42,13 @@ test("handoff notes are retained only for the same request and stage", () => {
     role.openDetails(first);
     assert.equal(note.value, "");
 });
+
+test("assignment CSV escapes text cells and includes recorded pickup count", () => {
+    const {role} = roleHarness("courier");
+    const csv = role.courierQueueCsv([
+        job("=SAMPLE", {origin: 'Clinic "East"', picked_up_count: 3}),
+    ]);
+    assert.match(csv, /Collected containers/);
+    assert.ok(csv.includes("\"'=SAMPLE\",\"Clinic \"\"East\"\"\""));
+    assert.ok(csv.endsWith('"5","3"'));
+});

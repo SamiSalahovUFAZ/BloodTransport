@@ -4,7 +4,10 @@
 <main class="shell operations" id="role-board" data-mode="{{ role_mode }}">
     <section class="operations-heading">
         <div><h1>{{ heading }}</h1><p>{{ description }}</p></div>
-        <button id="role-refresh" type="button" class="secondary">Refresh</button>
+        <div class="queue-actions">
+            {% if role_mode == "courier" %}<button id="role-export" type="button" class="secondary" disabled>Export assignments</button>{% endif %}
+            <button id="role-refresh" type="button" class="secondary">Refresh</button>
+        </div>
     </section>
     <section id="stage-summary" class="summary-grid role-summary" aria-label="Queue by stage"></section>
     <section class="queue" aria-labelledby="role-queue-heading">
