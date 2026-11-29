@@ -5,7 +5,7 @@
     <section class="operations-heading">
         <div><h1>{{ heading }}</h1><p>{{ description }}</p></div>
         <div class="queue-actions">
-            {% if role_mode == "courier" %}<button id="role-export" type="button" class="secondary" disabled>Export assignments</button>{% endif %}
+            <button id="role-export" type="button" class="secondary" disabled>{{ "Export intake records" if role_mode == "laboratory" else "Export assignments" }}</button>
             <button id="role-refresh" type="button" class="secondary">Refresh</button>
         </div>
     </section>
