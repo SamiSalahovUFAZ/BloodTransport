@@ -144,6 +144,7 @@ function render() {
     visibleJobs = visible;
     const exportButton = id("role-export");
     if (exportButton) exportButton.disabled = visibleJobs.length === 0;
+    if (lab) renderIntakeTotals(visible);
     id("role-feedback").textContent = visible.length + " of " + jobs.length + (lab ? " samples" : " assignments");
     id("role-cards").replaceChildren(...(visible.length ? visible.map(renderCard) : [
         node("p", jobs.length ? "No records match these filters." : (lab ? "No samples are addressed to your laboratory yet." : "No transports have been assigned to you yet."), "queue-message muted")
@@ -177,6 +178,25 @@ function downloadRoleCsv(csv, filename) {
     link.download = filename;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function renderIntakeTotals(visible) {
+    let waiting = 0;
+    let accepted = 0;
+    let partial = 0;
+    let issue = 0;
+    for (const job of visible) {
+        if (job.status === "delivered") waiting += 1;
+        if (job.receipt_condition === "accepted") accepted += 1;
+        if (job.receipt_condition === "partial") partial += 1;
+        if (job.receipt_condition === "issue") issue += 1;
+    }
+    id("intake-totals").textContent = [
+        waiting + " ready for intake",
+        accepted + " accepted",
+        partial + " partial",
+        issue + " received with issue",
+    ].join(" · ");
 }
 
 async function refresh() {
