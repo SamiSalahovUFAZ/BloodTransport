@@ -17,6 +17,7 @@
             <label>Sample type <select id="role-type"><option value="">All types</option>{% for value, label in sample_types.items() %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></label>
             <label>Stage <select id="role-stage"><option value="">All stages</option></select></label>
             {% if role_mode == "laboratory" %}
+            <label>Follow-up <select id="role-follow-up"><option value="">All records</option><option value="follow-up">Partial receipts or open issues</option></select></label>
             <label>Receipt outcome <select id="role-condition"><option value="">Any outcome</option><option value="accepted">Accepted</option><option value="issue">Received with issue</option><option value="partial">Partial receipt</option></select></label>
             {% else %}
             <label>Scheduled pickup date <input id="role-pickup-day" type="date"></label>

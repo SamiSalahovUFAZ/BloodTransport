@@ -125,6 +125,7 @@ function render() {
     const type = id("role-type").value;
     const condition = id("role-condition")?.value;
     const priority = id("role-priority")?.value;
+    const followUpOnly = id("role-follow-up")?.value === "follow-up";
     const overdueOnly = id("role-deadline")?.value === "overdue";
     const pickupDay = id("role-pickup-day")?.value;
     const now = Date.now();
@@ -134,6 +135,7 @@ function render() {
         && (!condition || job.receipt_condition === condition) && (!priority || job.priority === priority)
         && (!overdueOnly || isOverdue(job, now))
         && (!pickupDay || localPickupDay(job.pickup_at) === pickupDay)
+        && (!followUpOnly || job.receipt_condition === "partial" || job.open_incidents > 0)
     )).sort((a, b) => (
         stageKeys.indexOf(a.status) - stageKeys.indexOf(b.status)
         || (priorities[a.priority] ?? 2) - (priorities[b.priority] ?? 2)
@@ -278,7 +280,7 @@ for (const stage of stageKeys) {
     id("role-stage").append(option);
 }
 id("role-search").addEventListener("input", render);
-for (const name of ["role-stage", "role-type", "role-condition", "role-priority", "role-deadline", "role-pickup-day"]) id(name)?.addEventListener("change", render);
+for (const name of ["role-stage", "role-type", "role-condition", "role-priority", "role-deadline", "role-follow-up", "role-pickup-day"]) id(name)?.addEventListener("change", render);
 id("role-refresh").addEventListener("click", () => perform(refresh, id("role-error")));
 id("role-close").addEventListener("click", () => dialog.close());
 id("role-export")?.addEventListener("click", () => {
