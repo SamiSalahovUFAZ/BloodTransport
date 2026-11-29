@@ -16,6 +16,7 @@ const stages = new Map([
 const stageKeys = lab ? ["delivered", "picked_up", "assigned", "pending", "received", "cancelled"]
     : ["assigned", "picked_up", "delivered", "received", "cancelled"];
 const priorities = {critical: 0, urgent: 1, standard: 2};
+const receiptLabels = {accepted: "Accepted", issue: "Received with issue", partial: "Partial receipt"};
 const time = new Intl.DateTimeFormat("en", {dateStyle: "medium", timeStyle: "short"});
 let jobs = [];
 let selectedId = null;
@@ -89,7 +90,8 @@ function renderCard(job) {
     }
     if (lab) addFact("Courier", job.courier_name || "Unassigned");
     if (job.open_incidents) addFact("Open issues", String(job.open_incidents));
-    if (job.receipt_condition) addFact("Receipt", job.receipt_condition === "issue" ? "Received with issue" : "Accepted");
+    if (job.receipt_condition) addFact("Receipt", receiptLabels[job.receipt_condition]);
+    if (job.received_count != null) addFact("Containers accepted", String(job.received_count));
     card.append(facts);
     const actions = node("div", "", "row-actions");
     if (!lab && job.status === "assigned") actions.append(action("Mark as picked up", () => openDetails(job, true), ""));
@@ -155,6 +157,7 @@ async function loadDetails() {
     const plan = [
         ["Containers", String(job.container_count)],
         ["Collected at pickup", job.picked_up_count == null ? "" : String(job.picked_up_count)],
+        ["Accepted at receipt", job.received_count == null ? "" : String(job.received_count)],
         ["Scheduled pickup", stamp(job.pickup_at)],
         ["Delivery deadline", stamp(job.due_at)],
         ["Pickup contact", job.pickup_contact],
@@ -164,7 +167,13 @@ async function loadDetails() {
     id("role-plan").replaceChildren(...plan.filter(([, value]) => value).flatMap(([label, value]) => [
         node("dt", label), node("dd", value),
     ]));
-    if (lab) id("receipt-form").hidden = job.status !== "delivered";
+    if (lab) {
+        const form = id("receipt-form");
+        form.hidden = job.status !== "delivered";
+        const expected = job.picked_up_count ?? job.container_count;
+        form.elements.received_count.max = expected;
+        if (job.status === "delivered" && !form.elements.received_count.value) form.elements.received_count.value = expected;
+    }
     else {
         id("handoff-form").hidden = !["assigned", "picked_up"].includes(job.status);
         const pickup = job.status === "assigned";
@@ -228,12 +237,15 @@ id("role-issue-form").addEventListener("submit", (event) => {
 if (lab) {
     const form = id("receipt-form");
     form.elements.condition.addEventListener("change", () => {
-        form.elements.note.required = form.elements.condition.value === "issue";
+        form.elements.note.required = form.elements.condition.value !== "accepted";
     });
     form.addEventListener("reset", () => { form.elements.note.required = false; });
     form.addEventListener("submit", (event) => {
         event.preventDefault();
         const data = Object.fromEntries(new FormData(form));
+        const job = jobs.find((item) => item.id === selectedId);
+        data.received_count = Number(data.received_count);
+        data.revision = job.revision;
         perform(async () => {
             await api(endpoint + "/" + selectedId + "/receipt", "POST", data);
             form.reset();
