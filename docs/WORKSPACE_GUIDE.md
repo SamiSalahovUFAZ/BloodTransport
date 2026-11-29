@@ -11,3 +11,13 @@ Use a local demo database and sample codes such as `DEMO-001` when following thi
 5. **Export CSV** exports the filtered queue. Planned, collected, and accepted counts occupy separate columns. Empty cells mean a count was not recorded, and zero is a recorded count.
 
 Verify with two pending requests and one already assigned request. Select the visible pending requests, change a filter, and clear the selection. Re-select the intended rows, assign them, and confirm the courier workload increased.
+
+## Courier
+
+The workspace shows the requests assigned to the signed-in courier. Use **Scheduled pickup date** for the local date of planned pickups, or choose **Overdue only** to find active assignments past their delivery deadline. These filters can be combined. **Export assignments** downloads the current filtered list and displays its timestamps in UTC.
+
+For pickup, open the request and enter the actual collected count. Compare it with the planned count shown in the form. If it differs, explain the discrepancy before confirming. The request history records the count, and the difference creates an incident.
+
+For delivery, reopen the request after pickup and confirm delivery. A note can identify the receiving desk or explain the handoff. The workspace remembers an unsent handoff note when you switch between requests in the same open page. The note belongs to that request and stage and clears after successful submission.
+
+Verify with a request planned for five containers. Record pickup of three with a note, deliver the request, and confirm that the history shows the pickup discrepancy and delivery separately.
