@@ -257,7 +257,8 @@ function openDetails(job) {
     byId("detail-heading").textContent = "Sample " + job.sample_code;
     byId("detail-route").textContent = job.origin + " → " + job.destination;
     if (job.receipt_condition) {
-        byId("detail-route").textContent += " · " + (job.receipt_condition === "issue" ? "Received with issue" : "Receipt accepted");
+        const outcomes = {accepted: "Receipt accepted", issue: "Received with issue", partial: "Partial receipt"};
+        byId("detail-route").textContent += " · " + outcomes[job.receipt_condition];
         if (job.receipt_note) byId("detail-route").textContent += " · " + job.receipt_note;
     }
     byId("incident-form").reset();
@@ -265,6 +266,8 @@ function openDetails(job) {
     byId("cancel-form").hidden = !["pending", "assigned"].includes(job.status);
     const facts = [
         ["Containers", String(job.container_count)],
+        ["Collected at pickup", job.picked_up_count == null ? "" : String(job.picked_up_count)],
+        ["Accepted at receipt", job.received_count == null ? "" : String(job.received_count)],
         ["Scheduled pickup", formatDate(job.pickup_at)],
         ["Delivery deadline", formatDate(job.due_at)],
         ["Pickup contact", job.pickup_contact],
