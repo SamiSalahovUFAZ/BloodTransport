@@ -189,6 +189,18 @@ function courierQueueCsv(records) {
     ]);
 }
 
+function laboratoryQueueCsv(records) {
+    return encodeQueueCsv([
+        ["Sample code", "Sample type", "Origin", "Laboratory", "Stage", "Receipt outcome",
+            "Planned containers", "Collected containers", "Accepted containers", "Open issues"],
+        ...records.map((job) => [
+            job.sample_code, types[job.sample_type], job.origin, job.destination, stages.get(job.status),
+            receiptLabels[job.receipt_condition], job.container_count, job.picked_up_count,
+            job.received_count, job.open_incidents,
+        ]),
+    ]);
+}
+
 function downloadRoleCsv(csv, filename) {
     const url = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
     const link = node("a");
@@ -346,7 +358,9 @@ for (const name of ["role-stage", "role-type", "role-condition", "role-priority"
 id("role-refresh").addEventListener("click", () => perform(refresh, id("role-error")));
 id("role-close").addEventListener("click", () => dialog.close());
 id("role-export")?.addEventListener("click", () => {
-    if (visibleJobs.length) downloadRoleCsv(courierQueueCsv(visibleJobs), "courier-assignments.csv");
+    if (!visibleJobs.length) return;
+    const csv = lab ? laboratoryQueueCsv(visibleJobs) : courierQueueCsv(visibleJobs);
+    downloadRoleCsv(csv, lab ? "laboratory-intake.csv" : "courier-assignments.csv");
 });
 dialog.addEventListener("cancel", (event) => { if (busy) event.preventDefault(); });
 id("role-issue-form").addEventListener("submit", (event) => {

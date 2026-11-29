@@ -39,3 +39,12 @@ test("partial receipt uses collected count and requires a nonblank note", () => 
     role.validateReceipt(delivery, form);
     assert.match(received_count.validationMessage, /fewer than all/);
 });
+
+test("intake CSV keeps a zero accepted count and the receipt outcome", () => {
+    const {role} = roleHarness("laboratory");
+    const csv = role.laboratoryQueueCsv([
+        job("Issue", {status: "received", receipt_condition: "issue", picked_up_count: 3, received_count: 0, open_incidents: 1}),
+    ]);
+    assert.match(csv, /Received with issue/);
+    assert.ok(csv.endsWith('"5","3","0","1"'));
+});
