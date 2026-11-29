@@ -21,3 +21,19 @@ For pickup, open the request and enter the actual collected count. Compare it wi
 For delivery, reopen the request after pickup and confirm delivery. A note can identify the receiving desk or explain the handoff. The workspace remembers an unsent handoff note when you switch between requests in the same open page. The note belongs to that request and stage and clears after successful submission.
 
 Verify with a request planned for five containers. Record pickup of three with a note, deliver the request, and confirm that the history shows the pickup discrepancy and delivery separately.
+
+## Laboratory
+
+The queue contains requests addressed to the laboratory selected when registering the account. Use **Ready for intake** to find deliveries awaiting receipt. **Follow-up** shows partial receipts and records with open issues. The outcome totals reflect the current filters. **Export intake records** downloads the visible rows with collected and accepted counts.
+
+When recording intake, compare the accepted count with the collected count shown in the form. For older requests without a recorded pickup count, the planned count serves as the reference.
+
+| Outcome | Accepted count | Receipt note |
+| --- | --- | --- |
+| Accepted | All collected containers | Optional |
+| Partial receipt | At least one and fewer than all collected containers | Required |
+| Received with issue | Zero to all collected containers | Required |
+
+After submission, the received count and outcome appear in the request. A partial receipt or receipt with an issue also opens an incident for the dispatcher to review.
+
+Verify using the courier scenario above. Try entering four accepted containers when three were collected, then record a partial receipt of two with a reason. Check that the request appears in Follow-up and that the export contains three collected and two accepted.
