@@ -18,8 +18,10 @@ const stageKeys = lab ? ["delivered", "picked_up", "assigned", "pending", "recei
 const priorities = {critical: 0, urgent: 1, standard: 2};
 const time = new Intl.DateTimeFormat("en", {dateStyle: "medium", timeStyle: "short"});
 let jobs = [];
+let visibleJobs = [];
 let selectedId = null;
 let busy = false;
+const handoffDrafts = new Map();
 
 function node(tag, text, className) {
     const el = document.createElement(tag);
@@ -71,6 +73,12 @@ function renderSummary() {
     }));
 }
 
+function isOverdue(job, now = Date.now()) {
+    const active = lab ? !["received", "cancelled", "delivered"].includes(job.status)
+        : ["assigned", "picked_up"].includes(job.status);
+    return active && Boolean(job.due_at) && Date.parse(job.due_at) < now;
+}
+
 function renderCard(job) {
     const card = node("article", "", "role-card");
     const heading = node("div", "", "role-card-heading");
@@ -84,7 +92,7 @@ function renderCard(job) {
     addFact("Deadline", stamp(job.due_at));
     if (job.pickup_at) addFact("Scheduled pickup", stamp(job.pickup_at));
     addFact("Containers", String(job.container_count));
-    if (job.due_at && !["received", "cancelled"].includes(job.status) && Date.parse(job.due_at) < Date.now()) {
+    if (isOverdue(job)) {
         addFact("Schedule", "Overdue");
     }
     if (lab) addFact("Courier", job.courier_name || "Unassigned");
@@ -100,6 +108,14 @@ function renderCard(job) {
     return card;
 }
 
+function localPickupDay(timestamp) {
+    if (!timestamp) return "";
+    const date = new Date(timestamp);
+    if (Number.isNaN(date.getTime())) return "";
+    return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"),
+        String(date.getDate()).padStart(2, "0")].join("-");
+}
+
 function render() {
     renderSummary();
     const query = id("role-search").value.trim().toLowerCase();
@@ -107,19 +123,56 @@ function render() {
     const type = id("role-type").value;
     const condition = id("role-condition")?.value;
     const priority = id("role-priority")?.value;
+    const overdueOnly = id("role-deadline")?.value === "overdue";
+    const pickupDay = id("role-pickup-day")?.value;
+    const now = Date.now();
     const visible = jobs.filter((job) => (
         (!query || [job.sample_code, job.origin, job.destination].some((value) => value.toLowerCase().includes(query)))
         && (!stage || job.status === stage) && (!type || job.sample_type === type)
         && (!condition || job.receipt_condition === condition) && (!priority || job.priority === priority)
+        && (!overdueOnly || isOverdue(job, now))
+        && (!pickupDay || localPickupDay(job.pickup_at) === pickupDay)
     )).sort((a, b) => (
         stageKeys.indexOf(a.status) - stageKeys.indexOf(b.status)
         || (priorities[a.priority] ?? 2) - (priorities[b.priority] ?? 2)
         || (a.due_at ? Date.parse(a.due_at) : Infinity) - (b.due_at ? Date.parse(b.due_at) : Infinity)
     ));
+    visibleJobs = visible;
+    const exportButton = id("role-export");
+    if (exportButton) exportButton.disabled = visibleJobs.length === 0;
     id("role-feedback").textContent = visible.length + " of " + jobs.length + (lab ? " samples" : " assignments");
     id("role-cards").replaceChildren(...(visible.length ? visible.map(renderCard) : [
         node("p", jobs.length ? "No records match these filters." : (lab ? "No samples are addressed to your laboratory yet." : "No transports have been assigned to you yet."), "queue-message muted")
     ]));
+}
+
+
+function encodeQueueCsv(rows) {
+    return rows.map((row) => row.map((value) => {
+        const raw = String(value ?? "");
+        const safe = /^\s*[=+\-@]|^[\t\r\n]/.test(raw) ? "'" + raw : raw;
+        return '"' + safe.replaceAll('"', '""') + '"';
+    }).join(",")).join("\r\n");
+}
+
+function courierQueueCsv(records) {
+    return encodeQueueCsv([
+        ["Sample code", "Pickup location", "Delivery location", "Stage", "Scheduled pickup (UTC)",
+            "Deadline (UTC)", "Planned containers", "Collected containers"],
+        ...records.map((job) => [
+            job.sample_code, job.origin, job.destination, stages.get(job.status), job.pickup_at,
+            job.due_at, job.container_count, job.picked_up_count,
+        ]),
+    ]);
+}
+
+function downloadRoleCsv(csv, filename) {
+    const url = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
+    const link = node("a");
+    link.href = url;
+    link.download = filename;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 async function refresh() {
@@ -154,6 +207,7 @@ async function loadDetails() {
     id("role-dialog-description").textContent = description.filter(Boolean).join(" · ");
     const plan = [
         ["Containers", String(job.container_count)],
+        ["Collected at pickup", job.picked_up_count == null ? "" : String(job.picked_up_count)],
         ["Scheduled pickup", stamp(job.pickup_at)],
         ["Delivery deadline", stamp(job.due_at)],
         ["Pickup contact", job.pickup_contact],
@@ -166,6 +220,12 @@ async function loadDetails() {
     if (lab) id("receipt-form").hidden = job.status !== "delivered";
     else {
         id("handoff-form").hidden = !["assigned", "picked_up"].includes(job.status);
+        const pickup = job.status === "assigned";
+        const count = id("handoff-form").elements.picked_up_count;
+        id("pickup-count-field").hidden = !pickup;
+        count.disabled = !pickup;
+        count.required = pickup;
+        if (pickup && !count.value) count.value = job.container_count;
         id("handoff-submit").textContent = job.status === "assigned" ? "Confirm pickup" : "Confirm delivery";
     }
     const data = await api(endpoint + "/" + job.id + "/history");
@@ -188,8 +248,14 @@ function openDetails(job, focusHandoff = false) {
     id("role-history").replaceChildren();
     id("role-issues").replaceChildren();
     id("role-issue-form").reset();
-    if (lab) id("receipt-form").reset();
-    else id("handoff-form").reset();
+    if (lab) {
+        id("receipt-form").reset();
+    } else {
+        const form = id("handoff-form");
+        form.reset();
+        const draft = handoffDrafts.get(job.id);
+        if (draft?.status === job.status) form.elements.note.value = draft.note;
+    }
     dialog.showModal();
     perform(async () => {
         await loadDetails();
@@ -203,9 +269,12 @@ for (const stage of stageKeys) {
     id("role-stage").append(option);
 }
 id("role-search").addEventListener("input", render);
-for (const name of ["role-stage", "role-type", "role-condition", "role-priority"]) id(name)?.addEventListener("change", render);
+for (const name of ["role-stage", "role-type", "role-condition", "role-priority", "role-deadline", "role-pickup-day"]) id(name)?.addEventListener("change", render);
 id("role-refresh").addEventListener("click", () => perform(refresh, id("role-error")));
 id("role-close").addEventListener("click", () => dialog.close());
+id("role-export")?.addEventListener("click", () => {
+    if (visibleJobs.length) downloadRoleCsv(courierQueueCsv(visibleJobs), "courier-assignments.csv");
+});
 dialog.addEventListener("cancel", (event) => { if (busy) event.preventDefault(); });
 id("role-issue-form").addEventListener("submit", (event) => {
     event.preventDefault();
@@ -236,6 +305,13 @@ if (lab) {
     });
 } else {
     const form = id("handoff-form");
+    form.elements.note.addEventListener("input", () => {
+        const job = jobs.find((item) => item.id === selectedId);
+        if (!job) return;
+        const note = form.elements.note.value;
+        if (note) handoffDrafts.set(job.id, {status: job.status, note});
+        else handoffDrafts.delete(job.id);
+    });
     form.addEventListener("submit", (event) => {
         event.preventDefault();
         const job = jobs.find((item) => item.id === selectedId);
@@ -243,8 +319,10 @@ if (lab) {
         perform(async () => {
             await api(endpoint + "/" + job.id + "/status", "PATCH", {
                 status, note: form.elements.note.value, revision: job.revision,
+                ...(status === "picked_up" ? {picked_up_count: Number(form.elements.picked_up_count.value)} : {}),
             });
             form.reset();
+            handoffDrafts.delete(job.id);
             await refresh();
             dialog.close();
         }, id("role-dialog-error"));
