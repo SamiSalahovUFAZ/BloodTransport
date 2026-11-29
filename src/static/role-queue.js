@@ -20,6 +20,7 @@ const time = new Intl.DateTimeFormat("en", {dateStyle: "medium", timeStyle: "sho
 let jobs = [];
 let selectedId = null;
 let busy = false;
+const handoffDrafts = new Map();
 
 function node(tag, text, className) {
     const el = document.createElement(tag);
@@ -204,8 +205,14 @@ function openDetails(job, focusHandoff = false) {
     id("role-history").replaceChildren();
     id("role-issues").replaceChildren();
     id("role-issue-form").reset();
-    if (lab) id("receipt-form").reset();
-    else id("handoff-form").reset();
+    if (lab) {
+        id("receipt-form").reset();
+    } else {
+        const form = id("handoff-form");
+        form.reset();
+        const draft = handoffDrafts.get(job.id);
+        if (draft?.status === job.status) form.elements.note.value = draft.note;
+    }
     dialog.showModal();
     perform(async () => {
         await loadDetails();
@@ -252,6 +259,13 @@ if (lab) {
     });
 } else {
     const form = id("handoff-form");
+    form.elements.note.addEventListener("input", () => {
+        const job = jobs.find((item) => item.id === selectedId);
+        if (!job) return;
+        const note = form.elements.note.value;
+        if (note) handoffDrafts.set(job.id, {status: job.status, note});
+        else handoffDrafts.delete(job.id);
+    });
     form.addEventListener("submit", (event) => {
         event.preventDefault();
         const job = jobs.find((item) => item.id === selectedId);
@@ -262,6 +276,7 @@ if (lab) {
                 ...(status === "picked_up" ? {picked_up_count: Number(form.elements.picked_up_count.value)} : {}),
             });
             form.reset();
+            handoffDrafts.delete(job.id);
             await refresh();
             dialog.close();
         }, id("role-dialog-error"));
