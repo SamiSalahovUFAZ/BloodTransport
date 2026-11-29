@@ -24,6 +24,7 @@ const assignDialog = byId("assign-dialog");
 const detailsDialog = byId("details-dialog");
 const batchDialog = byId("batch-dialog");
 const batchSelection = new Map();
+const batchLimit = 50;
 let requests = [];
 let visibleRequests = [];
 let activeRequestId;
@@ -99,7 +100,7 @@ function rowFor(job) {
         const label = element("label", "", "batch-option");
         label.append(checkbox, element("span", "Select " + job.sample_code));
         checkbox.addEventListener("change", () => {
-            if (checkbox.checked && batchSelection.size < 50) batchSelection.set(job.id, job);
+            if (checkbox.checked && batchSelection.size < batchLimit) batchSelection.set(job.id, job);
             else {
                 checkbox.checked = false;
                 batchSelection.delete(job.id);
@@ -175,7 +176,26 @@ function updateBatchButton() {
     const control = byId("batch-open");
     control.textContent = batchSelection.size ? "Assign selected (" + batchSelection.size + ")" : "Assign selected";
     control.disabled = batchSelection.size === 0;
+    byId("batch-clear").disabled = control.disabled;
+    const remaining = visibleRequests.some((job) => job.status === "pending" && !batchSelection.has(job.id));
+    byId("batch-select-visible").disabled = !remaining || batchSelection.size >= batchLimit;
+    byId("batch-selection-count").textContent = batchSelection.size
+        ? batchSelection.size + " of " + batchLimit + " selected"
+        : "";
 }
+
+byId("batch-select-visible").addEventListener("click", () => {
+    const available = visibleRequests.filter((job) => job.status === "pending" && !batchSelection.has(job.id));
+    for (const job of available.slice(0, batchLimit - batchSelection.size)) {
+        batchSelection.set(job.id, job);
+    }
+    renderQueue();
+});
+
+byId("batch-clear").addEventListener("click", () => {
+    batchSelection.clear();
+    renderQueue();
+});
 
 async function refreshQueue() {
     const refresh = ++latestRefresh;
