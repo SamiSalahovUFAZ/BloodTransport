@@ -17,6 +17,7 @@
             <label>Follow-up <select id="role-follow-up"><option value="">All records</option><option value="follow-up">Partial receipts or open issues</option></select></label>
             <label>Receipt outcome <select id="role-condition"><option value="">Any outcome</option><option value="accepted">Accepted</option><option value="issue">Received with issue</option><option value="partial">Partial receipt</option></select></label>
             {% else %}
+            <label>Scheduled pickup date <input id="role-pickup-day" type="date"></label>
             <label>Deadline <select id="role-deadline"><option value="">Any deadline</option><option value="overdue">Overdue only</option></select></label>
             <label>Priority <select id="role-priority"><option value="">All priorities</option><option value="critical">Critical</option><option value="urgent">Urgent</option><option value="standard">Standard</option></select></label>
             {% endif %}
