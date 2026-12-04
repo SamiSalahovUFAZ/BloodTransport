@@ -55,6 +55,7 @@
     {% if role_mode == "laboratory" %}
     <form id="receipt-form" class="dialog-form receipt-panel" hidden>
         <h3>Record receipt</h3>
+        <p class="muted">For shipments with individually registered samples, complete intake in the sample manifest.</p>
         <label>Receipt outcome <select name="condition"><option value="accepted">Accepted</option><option value="issue">Received with issue</option><option value="partial">Partial receipt</option></select></label>
         <label>Containers accepted <input name="received_count" type="number" min="0" aria-describedby="receipt-count-summary" required></label>
         <p id="receipt-count-summary" class="muted" role="status"></p>

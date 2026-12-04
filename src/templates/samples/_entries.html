@@ -8,7 +8,7 @@
         <p><strong>{{ outcome_labels[sample.intake_status] }}</strong>{% if sample.intake_note %} · {{ sample.intake_note }}{% endif %}</p>
         <p class="muted">Checked by {{ sample.checked_by }} · {{ sample.checked_at }} UTC</p>
         {% elif can_receive and samples %}
-        <fieldset class="dialog-form" data-sample-id="{{ sample.id }}">
+        <fieldset class="dialog-form" data-sample-id="{{ sample.id }}" data-sample-code="{{ sample.code }}">
             <legend>Intake for {{ sample.code }}</legend>
             <label>Sample outcome
                 <select name="sample_status" required>
