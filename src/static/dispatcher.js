@@ -1,6 +1,7 @@
 const byId = (id) => document.getElementById(id);
 const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
-const endpoint = "/api/transport-requests";
+const appRoot = document.querySelector('meta[name="app-root"]')?.content ?? "";
+const endpoint = appRoot + "/api/transport-requests";
 const statusLabels = {
     pending: "Awaiting assignment",
     assigned: "Courier assigned",
@@ -70,7 +71,7 @@ async function api(path, method = "GET", data) {
         body: data === undefined ? undefined : JSON.stringify(data),
     });
     if (response.status === 401) {
-        window.location.assign("/login");
+        window.location.assign(appRoot + "/login");
         throw new Error("Sign in to continue.");
     }
     const result = await response.json().catch(() => ({}));
@@ -321,7 +322,7 @@ function openPlan(job = null) {
 function openDetails(job) {
     activeRequestId = job.id;
     byId("detail-heading").textContent = "Sample " + job.sample_code;
-    byId("dispatcher-manifest").href = "/samples/shipments/" + encodeURIComponent(job.id);
+    byId("dispatcher-manifest").href = appRoot + "/samples/shipments/" + encodeURIComponent(job.id);
     byId("detail-route").textContent = job.origin + " → " + job.destination;
     if (job.receipt_condition) {
         const outcomes = {accepted: "Receipt accepted", issue: "Received with issue", partial: "Partial receipt"};

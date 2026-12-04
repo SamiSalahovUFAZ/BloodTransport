@@ -3,7 +3,8 @@ const mode = id("role-board").dataset.mode;
 const lab = mode === "laboratory";
 const types = JSON.parse(id("role-sample-types").textContent);
 const csrf = document.querySelector('meta[name="csrf-token"]').content;
-const endpoint = "/api/transport-requests";
+const appRoot = document.querySelector('meta[name="app-root"]')?.content ?? "";
+const endpoint = appRoot + "/api/transport-requests";
 const dialog = id("role-dialog");
 const stages = new Map([
     ["delivered", lab ? "Ready for intake" : "Delivered"],
@@ -55,7 +56,7 @@ async function api(path, method = "GET", data) {
         headers: {"Content-Type": "application/json", "X-CSRF-Token": csrf},
         body: data === undefined ? undefined : JSON.stringify(data),
     });
-    if (response.status === 401) location.assign("/login");
+    if (response.status === 401) location.assign(appRoot + "/login");
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.error || "Could not complete the request.");
     return result;
@@ -278,7 +279,7 @@ async function loadDetails() {
     const job = jobs.find((item) => item.id === selectedId);
     if (!job) return;
     id("role-dialog-title").textContent = "Sample " + job.sample_code;
-    id("role-manifest").href = "/samples/shipments/" + encodeURIComponent(job.id);
+    id("role-manifest").href = appRoot + "/samples/shipments/" + encodeURIComponent(job.id);
     const description = [types[job.sample_type], job.origin + " → " + job.destination, stages.get(job.status)];
     if (job.receipt_note) description.push("Receipt note: " + job.receipt_note);
     id("role-dialog-description").textContent = description.filter(Boolean).join(" · ");

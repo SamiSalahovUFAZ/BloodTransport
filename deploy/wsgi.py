@@ -14,4 +14,15 @@ if "DATABASE_PATH" not in os.environ:
 
 os.environ.setdefault("SESSION_COOKIE_SECURE", "1")
 
-from src.app import app as application  # noqa: E402, F401
+from src.app import app  # noqa: E402
+
+mount = os.environ.get("BLOODTRANSPORT_URL_PREFIX", "").rstrip("/")
+
+
+def application(environ, start_response):
+    if mount and not environ.get("SCRIPT_NAME"):
+        path = environ.get("PATH_INFO", "")
+        if path == mount or path.startswith(mount + "/"):
+            environ["PATH_INFO"] = path[len(mount):] or "/"
+        environ["SCRIPT_NAME"] = mount
+    return app(environ, start_response)
