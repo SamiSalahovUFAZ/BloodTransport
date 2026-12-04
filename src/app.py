@@ -9,6 +9,7 @@ from .accounts import AccountRepository
 from .auth import add_auth
 from .repository import TransportRequestRepository
 from .roles import SAMPLE_TYPES, can_view, role_required
+from .sample_registry import register_sample_registry
 from .workflow import EDITABLE_STAGES, allows_transition
 from .workspace_tools import register_workspace_tools
 
@@ -66,6 +67,7 @@ def create_app(database_path=None):
     add_auth(app, accounts)
     app.jinja_env.globals["sample_types"] = SAMPLE_TYPES
     register_workspace_tools(app, repository)
+    register_sample_registry(app, repository)
 
     @app.get("/health")
     def health():

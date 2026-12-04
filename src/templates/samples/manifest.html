@@ -1,0 +1,31 @@
+{% extends "workspace.html" %}
+{% block title %}Samples for {{ job.sample_code }} | BloodTransport{% endblock %}
+{% block content %}
+<main class="shell operations">
+    <header class="operations-heading"><div>
+        <a class="tool-back" href="{{ url_for('.shipments') }}">← Sample manifests</a>
+        <h1>Samples for {{ job.sample_code }}</h1>
+        <p>{{ job.origin }} → {{ job.destination }} · {{ stage_labels[job.status] }}</p>
+    </div></header>
+    <section class="queue tool-panel">
+        <h2>Registered samples</h2>
+        {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+        <ul class="tool-list">
+            {% for sample in samples %}
+                <li id="sample-{{ sample.id }}"><strong>{{ sample.code }}</strong>
+                    <p class="muted">Registered by {{ sample.registered_by }} · {{ sample.registered_at }} UTC</p></li>
+            {% else %}
+                <li class="muted">No individual samples registered for this shipment.</li>
+            {% endfor %}
+        </ul>
+        {% if editable %}
+        <form method="post" class="dialog-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="revision" value="{{ job.revision }}">
+            <label>Sample codes, one per line<textarea name="codes" rows="4" maxlength="2050" required></textarea></label>
+            <div><button type="submit">Register samples</button></div>
+        </form>
+        {% endif %}
+    </section>
+</main>
+{% endblock %}
