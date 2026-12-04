@@ -9,7 +9,7 @@ from .accounts import AccountRepository
 from .auth import add_auth
 from .repository import TransportRequestRepository
 from .roles import SAMPLE_TYPES, can_view, role_required
-from .sample_registry import register_sample_registry
+from .sample_registry import read_sample_receipts, register_sample_registry
 from .workflow import EDITABLE_STAGES, allows_transition
 from .workspace_tools import register_workspace_tools
 
@@ -143,6 +143,14 @@ def create_app(database_path=None):
             details["note"] = status_note + (" " + comment if comment else "")
 
         if status == "received":
+            samples = repository.list_samples(request_id)
+            sample_receipts = details.pop("sample_receipts", None)
+            if samples and type(revision) is not int:
+                return jsonify(error="Open the shipment manifest to review its registered samples."), 409
+            try:
+                details["sample_receipts"] = read_sample_receipts(samples, sample_receipts, details["receipt_condition"])
+            except ValueError as error:
+                return jsonify(error=str(error)), 400
             expected = current["picked_up_count"] or current["container_count"]
             condition = details["receipt_condition"]
             received = details.get("received_count")
@@ -257,6 +265,7 @@ def create_app(database_path=None):
         return apply_status_change(
             request_id, "received", revision=data.get("revision"), receipt_condition=condition,
             receipt_note=note.strip() or None, received_count=data.get("received_count"),
+            sample_receipts=data.get("sample_receipts"),
         )
 
     @app.get("/api/transport-requests/<request_id>/history")

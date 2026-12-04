@@ -9,7 +9,36 @@ from qrcode.image.svg import SvgPathImage
 from .roles import can_view
 from .workflow import EDITABLE_STAGES
 
+INTAKE_LABELS = {"accepted": "Accepted", "missing": "Missing", "check": "Needs review"}
+
 SAMPLE_CODE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,39}")
+
+
+def read_sample_receipts(samples, data, condition):
+    if not samples:
+        if data is not None:
+            raise ValueError("This shipment has no registered samples.")
+        return []
+    if not isinstance(data, list) or len(data) != len(samples):
+        raise ValueError("Record an outcome for each sample in the shipment manifest.")
+
+    remaining = {sample["id"] for sample in samples}
+    receipts = []
+    for item in data:
+        if not isinstance(item, dict):
+            raise ValueError("Each sample needs an outcome.")
+        sample_id, outcome, note = item.get("id"), item.get("status"), item.get("note", "")
+        if not isinstance(sample_id, str) or sample_id not in remaining:
+            raise ValueError("Use each registered sample exactly once.")
+        if not isinstance(outcome, str) or outcome not in INTAKE_LABELS:
+            raise ValueError("Choose an outcome for each registered sample.")
+        if not isinstance(note, str) or len(note.strip()) > 200 or (outcome != "accepted" and not note.strip()):
+            raise ValueError("Explain every missing sample or sample needing review in up to 200 characters.")
+        if outcome != "accepted" and condition == "accepted":
+            raise ValueError("Choose Received with issue or Partial receipt when a sample needs follow-up.")
+        remaining.remove(sample_id)
+        receipts.append((outcome, note.strip(), sample_id))
+    return receipts
 
 
 def register_sample_registry(app, repository):
@@ -25,7 +54,9 @@ def register_sample_registry(app, repository):
         return render_template(
             "samples/manifest.html", job=job, samples=repository.list_samples(job["id"]),
             editable=g.account["role"] == "dispatcher" and job["status"] in EDITABLE_STAGES,
-            error=error,
+            error=error, outcome_labels=INTAKE_LABELS,
+            can_receive=g.account["role"] == "laboratory" and job["status"] == "delivered",
+            expected=job["picked_up_count"] or job["container_count"],
         ), status
 
     @registry.get("/samples")
