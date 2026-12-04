@@ -31,6 +31,7 @@ def add_auth(app, accounts):
             return None
         is_api = request.path.startswith("/api/")
         tracking_id = request.view_args.get("request_id") if request.endpoint == "workspace_tools.track" else None
+        scan_path = url_for("sample_registry.scan", **request.view_args) if request.endpoint == "sample_registry.scan" else None
         if request.endpoint not in {"static", "health"}:
             username = session.get("username")
             g.account = accounts.find(username) if username else None
@@ -40,12 +41,16 @@ def add_auth(app, accounts):
                 if g.account is None:
                     if is_api:
                         return jsonify(error="Sign in to continue."), 401
+                    if scan_path:
+                        session["scan_return"] = scan_path
                     if tracking_id and len(tracking_id) <= 36:
                         session["tracking_return"] = tracking_id
                     return redirect(url_for("auth.login"))
                 if g.account["role"] is None and request.endpoint not in {"auth.setup_role", "auth.logout"}:
                     if is_api:
                         return jsonify(error="Choose a workspace role first."), 403
+                    if scan_path:
+                        session["scan_return"] = scan_path
                     if tracking_id and len(tracking_id) <= 36:
                         session["tracking_return"] = tracking_id
                     return redirect(url_for("auth.setup_role"))
@@ -69,16 +74,19 @@ def add_auth(app, accounts):
             response.headers["Cache-Control"] = "no-store"
         return response
 
-    def workspace_destination(tracking_return):
+    def workspace_destination(tracking_return, scan_return=None):
+        if scan_return:
+            return redirect(scan_return, code=303)
         if tracking_return:
             return redirect(url_for("workspace_tools.track", request_id=tracking_return), code=303)
         return redirect(url_for("index"), code=303)
 
     def sign_in(username):
         tracking_return = session.get("tracking_return")
+        scan_return = session.get("scan_return")
         session.clear()
         session["username"] = username
-        return workspace_destination(tracking_return)
+        return workspace_destination(tracking_return, scan_return)
 
     def role_selection():
         role = request.form.get("role", "")
@@ -144,7 +152,7 @@ def add_auth(app, accounts):
         if error:
             return render_template("auth.html", setting_up=True, role=role, facility=facility, error=error), 400
         accounts.set_initial_role(g.account["username"], role, facility)
-        return workspace_destination(session.pop("tracking_return", None))
+        return workspace_destination(session.pop("tracking_return", None), session.pop("scan_return", None))
 
     @auth.post("/logout")
     def logout():

@@ -2,6 +2,8 @@ import re
 
 from src.accounts import AccountRepository
 from src.app import create_app
+from src.auth import PASSWORD_HASH_METHOD
+from werkzeug.security import generate_password_hash
 
 
 def test_sample_manifest_and_intake(tmp_path):
@@ -71,3 +73,18 @@ def test_sample_manifest_and_intake(tmp_path):
     completed = dispatcher.get(manifest).data
     assert b"Label unreadable." in completed and b"Checked by Maya" in completed
     assert dispatcher.get(url + "/history").json["incidents"][0]["description"] == receipt["note"]
+
+
+    password = "sample-demo-123"
+    accounts.create("LabScan", generate_password_hash(password, method=PASSWORD_HASH_METHOD), "laboratory", "Lab")
+    scan = f"/samples/scan/{job['id']}/{first}"
+    assert other_lab.get(scan).status_code == 404
+    assert lab.get(scan).location == f"{manifest}#sample-{first}"
+    visitor = app.test_client()
+    assert visitor.get(scan).location == "/login"
+    visitor.get("/login")
+    with visitor.session_transaction() as session:
+        csrf = session["csrf_token"]
+    logged_in = visitor.post("/login", data={"username": "LabScan", "password": password, "csrf_token": csrf})
+    assert logged_in.location == scan
+    assert visitor.get(logged_in.location).location == f"{manifest}#sample-{first}"

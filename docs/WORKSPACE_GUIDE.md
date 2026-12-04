@@ -37,3 +37,9 @@ When recording intake, compare the accepted count with the collected count shown
 After submission, the received count and outcome appear in the request. A partial receipt or receipt with an issue also opens an incident for the dispatcher to review.
 
 Verify using the courier scenario above. Try entering four accepted containers when three were collected, then record a partial receipt of two with a reason. Check that the request appears in Follow-up and that the export contains three collected and two accepted.
+
+## Individual sample manifests
+
+Open **Samples** to find shipments available to your role. Dispatchers can enter sample codes one per line before pickup. Codes are unique within a shipment. Print each sample's QR label from its entry. A scan opens the matching sample in its shipment manifest after sign-in.
+
+Couriers can open **Sample manifest** from their assignment details and verify the sample list during handoff. The laboratory can open the same manifest after delivery and mark each sample Accepted, Missing, or Needs review. Missing samples and samples needing review require a note. Enter the separate count of accepted containers, select the shipment outcome, and confirm. The manifest records the staff member and time, and shipment issues appear in the dispatcher incident centre. Shipments without individually registered samples use the standard receipt form.

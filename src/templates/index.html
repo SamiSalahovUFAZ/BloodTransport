@@ -144,6 +144,7 @@
 <dialog id="details-dialog" class="detail-dialog" aria-labelledby="detail-heading">
     <div class="dialog-heading"><h2 id="detail-heading">Request details</h2><button type="button" data-close class="secondary">Close</button></div>
     <p id="detail-route" class="muted"></p>
+    <p><a id="dispatcher-manifest" href="{{ url_for('sample_registry.shipments') }}">Open sample manifest</a></p>
     <dl id="detail-plan" class="role-facts"></dl>
     <form id="cancel-form" class="dialog-form receipt-panel" hidden>
         <label>Cancellation reason <input name="reason" maxlength="500" required></label>

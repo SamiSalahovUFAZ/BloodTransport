@@ -20,7 +20,7 @@ def read_sample_receipts(samples, data, condition):
             raise ValueError("This shipment has no registered samples.")
         return []
     if not isinstance(data, list) or len(data) != len(samples):
-        raise ValueError("Record an outcome for each sample in the shipment manifest.")
+        raise ValueError("Open the shipment manifest and record an outcome for each sample.")
 
     remaining = {sample["id"] for sample in samples}
     receipts = []
@@ -101,9 +101,14 @@ def register_sample_registry(app, repository):
     def label_qr(request_id, sample_id):
         scoped_sample(request_id, sample_id)
         scheme = "https" if current_app.config["SESSION_COOKIE_SECURE"] else request.scheme
-        target = url_for(".manifest", request_id=request_id, _anchor=f"sample-{sample_id}", _external=True, _scheme=scheme)
+        target = url_for(".scan", request_id=request_id, sample_id=sample_id, _external=True, _scheme=scheme)
         output = BytesIO()
         qrcode.make(target, image_factory=SvgPathImage).save(output)
         return Response(output.getvalue(), mimetype="image/svg+xml")
+
+    @registry.get("/samples/scan/<uuid:request_id>/<uuid:sample_id>")
+    def scan(request_id, sample_id):
+        scoped_sample(str(request_id), str(sample_id))
+        return redirect(url_for(".manifest", request_id=request_id, _anchor=f"sample-{sample_id}"))
 
     app.register_blueprint(registry)
