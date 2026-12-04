@@ -1,0 +1,18 @@
+{% extends "workspace.html" %}
+{% block title %}Sample manifests | BloodTransport{% endblock %}
+{% block content %}
+<main class="shell operations">
+    <header class="operations-heading"><div><h1>Sample manifests</h1><p>Find the samples registered for each shipment.</p></div></header>
+    <section class="queue tool-panel">
+        <h2>Shipments</h2>
+        <ul class="tool-list">
+            {% for job in jobs %}
+            <li><a href="{{ url_for('.manifest', request_id=job.id) }}">{{ job.sample_code }}</a>
+                <p>{{ job.origin }} → {{ job.destination }} · {{ stage_labels[job.status] }}</p></li>
+            {% else %}
+            <li class="muted">No shipments are available.</li>
+            {% endfor %}
+        </ul>
+    </section>
+</main>
+{% endblock %}

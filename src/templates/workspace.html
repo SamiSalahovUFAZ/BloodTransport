@@ -6,8 +6,9 @@
                 <span class="brand-mark" aria-hidden="true"></span>BloodTransport
             </a>
             <nav class="workspace-nav" aria-label="Workspace">
-                <a href="{{ url_for('index') }}"{% if request.blueprint != 'workspace_tools' %} aria-current="page"{% endif %}><span class="workspace-dot" aria-hidden="true"></span>{{ role_labels[g.account.role] }} workspace</a>
+                <a href="{{ url_for('index') }}"{% if request.blueprint not in ['workspace_tools', 'sample_registry'] %} aria-current="page"{% endif %}><span class="workspace-dot" aria-hidden="true"></span>{{ role_labels[g.account.role] }} workspace</a>
                 <a href="{{ url_for('workspace_tools.hub') }}"{% if request.blueprint == 'workspace_tools' %} aria-current="page"{% endif %}>Tools</a>
+                <a href="{{ url_for('sample_registry.shipments') }}"{% if request.blueprint == 'sample_registry' %} aria-current="page"{% endif %}>Samples</a>
             </nav>
             <form class="account-bar" action="{{ url_for('auth.logout') }}" method="post">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
