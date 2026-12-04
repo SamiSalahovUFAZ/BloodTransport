@@ -10,14 +10,24 @@
     <section class="queue tool-panel">
         <h2>Registered samples</h2>
         {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-        <ul class="tool-list">
-            {% for sample in samples %}
-                <li id="sample-{{ sample.id }}"><strong>{{ sample.code }}</strong> <a href="{{ url_for('.label', request_id=job.id, sample_id=sample.id) }}">Print sample label</a>
-                    <p class="muted">Registered by {{ sample.registered_by }} · {{ sample.registered_at }} UTC</p></li>
-            {% else %}
-                <li class="muted">No individual samples registered for this shipment.</li>
-            {% endfor %}
-        </ul>
+        {% if can_receive and samples %}
+        <form id="sample-intake" class="dialog-form" data-receipt-url="{{ url_for('receive_transport_request', request_id=job.id) }}" data-revision="{{ job.revision }}">
+            <p>Scan a sample label to jump to its entry. Enter a separate outcome for every sample.</p>
+            {% include "samples/_entries.html" %}
+            <h3>Shipment receipt</h3>
+            <label>Containers accepted <input name="received_count" type="number" min="0" max="{{ expected }}" value="{{ expected }}" required></label>
+            <label>Shipment outcome
+                <select name="condition">
+                    <option value="accepted">Accepted</option><option value="issue">Received with issue</option><option value="partial">Partial receipt</option>
+                </select>
+            </label>
+            <label>Shipment note <textarea name="note" rows="2" maxlength="500"></textarea></label>
+            <p class="error" id="sample-intake-error" role="alert" hidden></p>
+            <div><button type="submit">Confirm sample intake</button></div>
+        </form>
+        {% else %}
+            {% include "samples/_entries.html" %}
+        {% endif %}
         {% if editable %}
         <form method="post" class="dialog-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -29,3 +39,4 @@
     </section>
 </main>
 {% endblock %}
+{% block scripts %}{% if can_receive and samples %}<script src="{{ url_for('static', filename='sample-intake.js') }}" defer></script>{% endif %}{% endblock %}
