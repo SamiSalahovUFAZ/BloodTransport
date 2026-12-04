@@ -1,7 +1,10 @@
 import re
+from io import BytesIO
 from uuid import uuid4
 
-from flask import Blueprint, abort, g, redirect, render_template, request, url_for
+import qrcode
+from flask import Blueprint, Response, abort, current_app, g, redirect, render_template, request, url_for
+from qrcode.image.svg import SvgPathImage
 
 from .roles import can_view
 from .workflow import EDITABLE_STAGES
@@ -50,5 +53,26 @@ def register_sample_registry(app, repository):
         if register_error:
             return render_manifest(repository.get(request_id), register_error, 409)
         return redirect(url_for(".manifest", request_id=request_id), code=303)
+
+    def scoped_sample(request_id, sample_id):
+        job = scoped_job(request_id)
+        sample = next((item for item in repository.list_samples(request_id) if item["id"] == sample_id), None)
+        if sample is None:
+            abort(404)
+        return job, sample
+
+    @registry.get("/samples/shipments/<request_id>/labels/<sample_id>")
+    def label(request_id, sample_id):
+        job, sample = scoped_sample(request_id, sample_id)
+        return render_template("samples/label.html", job=job, sample=sample)
+
+    @registry.get("/samples/shipments/<request_id>/labels/<sample_id>/qr.svg")
+    def label_qr(request_id, sample_id):
+        scoped_sample(request_id, sample_id)
+        scheme = "https" if current_app.config["SESSION_COOKIE_SECURE"] else request.scheme
+        target = url_for(".manifest", request_id=request_id, _anchor=f"sample-{sample_id}", _external=True, _scheme=scheme)
+        output = BytesIO()
+        qrcode.make(target, image_factory=SvgPathImage).save(output)
+        return Response(output.getvalue(), mimetype="image/svg+xml")
 
     app.register_blueprint(registry)

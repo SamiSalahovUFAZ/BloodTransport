@@ -278,6 +278,7 @@ async function loadDetails() {
     const job = jobs.find((item) => item.id === selectedId);
     if (!job) return;
     id("role-dialog-title").textContent = "Sample " + job.sample_code;
+    id("role-manifest").href = "/samples/shipments/" + encodeURIComponent(job.id);
     const description = [types[job.sample_type], job.origin + " → " + job.destination, stages.get(job.status)];
     if (job.receipt_note) description.push("Receipt note: " + job.receipt_note);
     id("role-dialog-description").textContent = description.filter(Boolean).join(" · ");
