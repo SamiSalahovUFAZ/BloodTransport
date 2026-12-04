@@ -106,7 +106,12 @@ function renderCourierWorkload() {
         const row = element("tr");
         const label = element("th", name);
         label.scope = "row";
-        row.append(label, ...[active, inTransit, overdue].map((value) => element("td", String(value))));
+        row.append(label);
+        for (const [heading, value] of [["Active", active], ["In transit", inTransit], ["Overdue", overdue]]) {
+            const cell = element("td", String(value));
+            cell.dataset.label = heading;
+            row.append(cell);
+        }
         return row;
     });
     byId("courier-workload-rows").replaceChildren(...rows);
