@@ -96,8 +96,15 @@
     <form id="request-form" class="dialog-form">
         <label>Sample code <input name="sample_code" maxlength="100" required></label>
         <label>Pickup location <input name="origin" maxlength="100" required></label>
-        <label>Delivery location <input name="destination" list="laboratories" maxlength="100" required></label>
-        <datalist id="laboratories">{% for laboratory in directory.laboratories %}<option value="{{ laboratory }}">{% endfor %}</datalist>
+        <label>Receiving laboratory
+            <select name="destination" required{% if not directory.laboratories %} aria-describedby="laboratory-directory-hint"{% endif %}>
+                <option value="">Choose a registered laboratory</option>
+                {% for laboratory in directory.laboratories %}<option value="{{ laboratory }}">{{ laboratory }}</option>{% endfor %}
+            </select>
+        </label>
+        {% if not directory.laboratories %}
+        <p class="muted" id="laboratory-directory-hint">Register a laboratory account, then reload this page to select it.</p>
+        {% endif %}
         <label>Sample type
             <select name="sample_type" required><option value="">Choose type</option>{% for key, label in sample_types.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
         </label>
