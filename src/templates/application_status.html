@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Application status | BloodTransport{% endblock %}
+{% block layout %}
+<main class="shell operations">
+    <section class="operations-heading">
+        <div><h1>Application status</h1><p>{{ role_labels[g.account.role] }} · {{ g.account.username }}</p></div>
+    </section>
+    <section class="queue tool-panel">
+        {% if g.account.approval_status == "pending" %}
+        <h2>Awaiting approval</h2>
+        <p>A{{ 'n administrator' if g.account.role == 'dispatcher' else ' dispatcher' }} will review your application. Refresh this page after a decision.</p>
+        {% elif g.account.approval_status == "documents_required" %}
+        <h2>Documents required</h2>
+        <p>Complete your application to open the workspace.</p>
+        <p><a class="tool-link-button" href="{{ url_for('auth.setup_role') }}">Complete application</a></p>
+        {% else %}
+        <h2>Application rejected</h2>
+        {% if decision and decision.note %}<p>{{ decision.note }}</p>{% endif %}
+        <p><a class="tool-link-button" href="{{ url_for('auth.setup_role') }}">Submit again</a></p>
+        {% endif %}
+        <form action="{{ url_for('auth.logout') }}" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="secondary" type="submit">Sign out</button>
+        </form>
+    </section>
+</main>
+{% endblock %}

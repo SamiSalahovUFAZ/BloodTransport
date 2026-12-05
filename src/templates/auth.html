@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ "Choose a role" if setting_up else ("Create account" if registering else "Sign in") }} | BloodTransport{% endblock %}
+{% block title %}{{ "Administrator setup" if admin_setup else ("Choose a role" if setting_up else ("Create account" if registering else "Sign in")) }} | BloodTransport{% endblock %}
 {% block layout %}
 <main class="auth-layout">
     <section class="auth-intro" aria-labelledby="brand-heading">
@@ -16,15 +16,15 @@
     </section>
     <section class="auth-panel" aria-labelledby="auth-heading">
         <div class="auth-card">
-            <h2 id="auth-heading">{{ "Choose your workspace" if setting_up else ("Create your account" if registering else "Sign in") }}</h2>
+            <h2 id="auth-heading">{{ "Set up your administrator account" if admin_setup else ("Choose your workspace" if setting_up else ("Apply for access" if registering else "Sign in")) }}</h2>
             {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-            <form class="auth-form" method="post" action="{{ url_for('auth.setup_role' if setting_up else ('auth.register' if registering else 'auth.login')) }}">
+            <form class="auth-form" method="post"{% if registering or setting_up %} enctype="multipart/form-data"{% endif %} action="{{ url_for('auth.setup_administrator' if admin_setup else ('auth.setup_role' if setting_up else ('auth.register' if registering else 'auth.login'))) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 {% if registering or setting_up %}
                     <label>Workspace role
                         <select name="role" id="workspace-role" required>
                             <option value="">Choose a role</option>
-                            {% for value, label in role_labels.items() %}
+                            {% for value, label in registration_roles.items() %}
                                 <option value="{{ value }}"{% if role == value %} selected{% endif %}>{{ label }}</option>
                             {% endfor %}
                         </select>
@@ -32,24 +32,40 @@
                     <label id="facility-field">Laboratory location
                         <input name="facility" value="{{ facility or '' }}" maxlength="100" placeholder="e.g. Central Lab">
                     </label>
+                    <p class="hint" id="approval-flow"></p>
+                    <fieldset id="documents-fields" class="dialog-form plan-fields">
+                        <legend>Supporting documents</legend>
+                        <p class="hint">Upload two PDFs, up to 2 MB each. The files are removed after review.</p>
+                        <label><span id="authorization-label">Authorization document</span>
+                            <input type="file" name="authorization" accept=".pdf,application/pdf">
+                        </label>
+                        <label><span id="license-label">Licence or qualification</span>
+                            <input type="file" name="license" accept=".pdf,application/pdf">
+                        </label>
+                    </fieldset>
+                {% endif %}
+                {% if admin_setup %}
+                <label>One-time setup code
+                    <input name="setup_code" type="password" autocomplete="off" maxlength="128" required>
+                </label>
                 {% endif %}
                 {% if not setting_up %}
                 <label>Username
                     <input name="username" value="{{ username | default('') }}" autocomplete="username" maxlength="32" required>
                 </label>
                 <label>Password
-                    <input name="password" type="password" autocomplete="{{ 'new-password' if registering else 'current-password' }}" maxlength="128"{% if registering %} minlength="10" aria-describedby="password-hint"{% endif %} required>
+                    <input name="password" type="password" autocomplete="{{ 'new-password' if registering or admin_setup else 'current-password' }}" maxlength="128"{% if registering or admin_setup %} minlength="10" aria-describedby="password-hint"{% endif %} required>
                 </label>
-                {% if registering %}
+                {% if registering or admin_setup %}
                     <p id="password-hint" class="hint">Use at least 10 characters.</p>
                     <label>Confirm password
                         <input name="confirm_password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required>
                     </label>
                 {% endif %}
                 {% endif %}
-                <button type="submit">{{ "Save workspace" if setting_up else ("Create account" if registering else "Sign in") }}</button>
+                <button type="submit">{{ "Create administrator" if admin_setup else ("Submit application" if setting_up or registering else "Sign in") }}</button>
             </form>
-            {% if not setting_up %}
+            {% if not setting_up and not admin_setup %}
             <p class="account-switch">
                 {% if registering %}
                     Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a>
@@ -68,11 +84,27 @@
     const workspaceRole = document.querySelector("#workspace-role");
     const facilityField = document.querySelector("#facility-field");
     const facility = facilityField.querySelector("input");
+    const documents = document.querySelector("#documents-fields");
+    const approval = document.querySelector("#approval-flow");
     function syncFacility() {
         const laboratory = workspaceRole.value === "laboratory";
         facilityField.hidden = !laboratory;
         facility.disabled = !laboratory;
         facility.required = laboratory;
+        const courier = workspaceRole.value === "courier";
+        const upload = laboratory || courier;
+        documents.hidden = !upload;
+        for (const input of documents.querySelectorAll("input")) {
+            input.disabled = !upload;
+            input.required = upload;
+        }
+        document.querySelector("#authorization-label").textContent = laboratory
+            ? "Facility authorization or registration" : "Courier authorization";
+        document.querySelector("#license-label").textContent = laboratory
+            ? "Laboratory licence" : "Licence or qualification document";
+        approval.textContent = workspaceRole.value === "dispatcher"
+            ? "An administrator must approve dispatcher access."
+            : upload ? "A dispatcher will review your documents before approving access." : "";
     }
     workspaceRole.addEventListener("change", syncFacility);
     syncFacility();
