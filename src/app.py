@@ -61,6 +61,7 @@ def create_app(database_path=None):
     accounts = AccountRepository(database_path)
     app.secret_key = environ.get("SECRET_KEY") or accounts.session_secret()
     app.config.update(
+        MAX_CONTENT_LENGTH=5 * 1024 * 1024,
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=environ.get("SESSION_COOKIE_SECURE") == "1",
     )
@@ -196,7 +197,7 @@ def create_app(database_path=None):
 
         courier_name = data.get("courier_name")
         courier = accounts.find(courier_name.strip()) if isinstance(courier_name, str) else None
-        if courier is None or courier["role"] != "courier":
+        if courier is None or (courier["role"] != "courier" or courier["approval_status"] != "approved"):
             return jsonify(error="Select a registered courier."), 400
 
         return apply_status_change(
@@ -225,7 +226,7 @@ def create_app(database_path=None):
             seen.add(request_id)
         name = data.get("courier_name")
         courier = accounts.find(name.strip()) if isinstance(name, str) else None
-        if courier is None or courier["role"] != "courier":
+        if courier is None or (courier["role"] != "courier" or courier["approval_status"] != "approved"):
             return jsonify(error="Select a registered courier."), 400
         return jsonify(results=repository.assign_batch(entries, courier["username"], g.account["username"]))
 
@@ -303,6 +304,8 @@ def create_app(database_path=None):
 
     @app.get("/")
     def index():
+        if g.account["role"] == "administrator":
+            return redirect(url_for("auth.review_applications"))
         if g.account["role"] == "courier":
             return redirect(url_for("courier_dashboard"))
         if g.account["role"] == "laboratory":

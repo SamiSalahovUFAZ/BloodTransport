@@ -43,3 +43,14 @@ Verify using the courier scenario above. Try entering four accepted containers w
 Open **Samples** to find shipments available to your role. Dispatchers can enter sample codes one per line before pickup. Codes are unique within a shipment. Print each sample's QR label from its entry. A scan opens the matching sample in its shipment manifest after sign-in.
 
 Couriers can open **Sample manifest** from their assignment details and verify the sample list during handoff. The laboratory can open the same manifest after delivery and mark each sample Accepted, Missing, or Needs review. Missing samples and samples needing review require a note. Enter the separate count of accepted containers, select the shipment outcome, and confirm. The manifest records the staff member and time, and shipment issues appear in the dispatcher incident centre. Shipments without individually registered samples use the standard receipt form.
+
+## Approving registrations
+
+New staff submit an application. The first administrator is created from the trusted hosting console using `flask --app src.app create-admin` with the same `DATABASE_PATH` as the web service. Enter the password at the prompt. To use a verified existing dispatcher account instead, run `flask --app src.app promote-first-admin --username <username>`.
+
+- The administrator opens **Applications** to approve dispatcher access.
+- An approved dispatcher opens **Applications** to review courier and laboratory requests. Applicants upload an authorization and a licence or qualification as two PDFs, each up to 2 MB.
+- When rejecting, enter a reason. Applicants see their status and can submit again. Files are available only to reviewers while the application is pending. The application removes its copies after a decision and retains the decision, reviewer, date and note.
+- Old accounts that predate approval are reviewed before regaining access. Previously recorded transport data stays in the database.
+
+Use test PDFs for demonstrations. An administrator account cannot be created through public registration.
