@@ -165,7 +165,7 @@ def add_auth(app, accounts):
     def login():
         if "username" in session:
             return redirect(url_for("index"))
-        if request.method == "GET":
+        if request.method in READ_METHODS:
             return render_template("auth.html", registering=False)
 
         username = request.form.get("username", "").strip()
@@ -188,7 +188,7 @@ def add_auth(app, accounts):
             abort(404)
         if accounts.has_administrator():
             abort(404)
-        if request.method == "GET":
+        if request.method in READ_METHODS:
             return render_template("auth.html", admin_setup=True)
 
         code = request.form.get("setup_code", "")
@@ -210,7 +210,7 @@ def add_auth(app, accounts):
     def register():
         if "username" in session:
             return redirect(url_for("index"))
-        if request.method == "GET":
+        if request.method in READ_METHODS:
             return render_template("auth.html", registering=True)
 
         username = request.form.get("username", "").strip()
@@ -249,7 +249,7 @@ def add_auth(app, accounts):
         account = g.account
         if account["role"] is not None and account["approval_status"] not in {"rejected", "documents_required"}:
             return redirect(url_for("index"))
-        if request.method == "GET":
+        if request.method in READ_METHODS:
             return render_template("auth.html", setting_up=True, role=account["role"], facility=account["facility"])
         role, facility, error = role_selection()
         if error is None:

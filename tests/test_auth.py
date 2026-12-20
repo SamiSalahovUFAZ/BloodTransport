@@ -183,3 +183,13 @@ def test_web_administrator_setup_is_opt_in_and_single_use(tmp_path, monkeypatch)
     assert client.post(path, data={**values, "setup_code": code}).status_code == 303
     assert client.get("/").location == "/applications"
     assert app.test_client().get(path).status_code == 404
+
+
+def test_public_forms_accept_head_without_authenticating(tmp_path):
+    client = create_app(tmp_path / "monitor.sqlite3").test_client()
+    for route in ("/login", "/register"):
+        response = client.head(route)
+        assert response.status_code == client.get(route).status_code == 200
+        assert not response.data
+    assert client.get("/api/transport-requests").status_code == 401
+    assert client.get("/").location == "/login"
