@@ -1,0 +1,46 @@
+{% extends "workspace.html" %}
+{% block title %}Samples for {{ job.sample_code }} | BloodTransport{% endblock %}
+{% block content %}
+<main class="shell operations">
+    <header class="operations-heading"><div>
+        <a class="tool-back" href="{{ url_for('.shipments') }}">← Sample manifests</a>
+        <h1>Samples for {{ job.sample_code }}</h1>
+        <p>{{ job.origin }} → {{ job.destination }} · {{ stage_labels[job.status] }}</p>
+    </div></header>
+    <section class="queue tool-panel">
+        <h2>Registered samples</h2>
+        {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+        {% if can_receive and samples %}
+        <form id="sample-intake" class="dialog-form" data-receipt-url="{{ url_for('receive_transport_request', request_id=job.id) }}" data-revision="{{ job.revision }}">
+            <label>Find a sample by code or QR link
+                <input id="sample-scan-input" type="text" autocomplete="off" maxlength="300">
+            </label>
+            <div><button id="sample-scan-find" type="button" class="secondary">Find sample</button></div>
+            <p id="sample-scan-result" role="status"></p>
+            {% include "samples/_entries.html" %}
+            <h3>Shipment receipt</h3>
+            <label>Containers accepted <input name="received_count" type="number" min="0" max="{{ expected }}" value="{{ expected }}" required></label>
+            <label>Shipment outcome
+                <select name="condition">
+                    <option value="accepted">Accepted</option><option value="issue">Received with issue</option><option value="partial">Partial receipt</option>
+                </select>
+            </label>
+            <label>Shipment note <textarea name="note" rows="2" maxlength="500"></textarea></label>
+            <p class="error" id="sample-intake-error" role="alert" hidden></p>
+            <div><button type="submit">Confirm sample intake</button></div>
+        </form>
+        {% else %}
+            {% include "samples/_entries.html" %}
+        {% endif %}
+        {% if editable %}
+        <form method="post" class="dialog-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="revision" value="{{ job.revision }}">
+            <label>Sample codes, one per line<textarea name="codes" rows="4" maxlength="2050" required></textarea></label>
+            <div><button type="submit">Register samples</button></div>
+        </form>
+        {% endif %}
+    </section>
+</main>
+{% endblock %}
+{% block scripts %}{% if can_receive and samples %}<script src="{{ url_for('static', filename='sample-intake.js') }}" defer></script>{% endif %}{% endblock %}

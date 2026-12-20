@@ -1,0 +1,12 @@
+{% extends "workspace.html" %}
+{% macro token() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% block title %}{{ self.heading() }} | MediLink{% endblock %}
+{% block content %}
+<main class="shell care">
+    <small>MEDILINK &nbsp; / &nbsp; {{ g.account.username }}</small>
+    <h1>{% block heading %}{% endblock %}</h1>
+    {% for message in get_flashed_messages() %}<p role="status">{{ message }}</p>{% endfor %}
+    <div class="care-grid">{% block cards %}{% endblock %}</div>
+    <p class="hint">Course demo · Use fictional data only.</p>
+</main>
+{% endblock %}

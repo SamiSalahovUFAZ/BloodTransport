@@ -1,0 +1,14 @@
+{% extends "workspace.html" %}
+{% block title %}Label for {{ sample.code }} | BloodTransport{% endblock %}
+{% block content %}
+<main class="shell operations">
+    <section class="queue tool-panel print-label">
+        <a class="tool-back" href="{{ url_for('.manifest', request_id=job.id) }}">← Manifest</a>
+        <h1>{{ sample.code }}</h1>
+        <p>Shipment {{ job.sample_code }}</p>
+        <img width="180" height="180" src="{{ url_for('.label_qr', request_id=job.id, sample_id=sample.id) }}" alt="QR code for sample {{ sample.code }}">
+        <p><button type="button" data-print>Print label</button></p>
+    </section>
+</main>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='workspace-tools.js') }}" defer></script>{% endblock %}

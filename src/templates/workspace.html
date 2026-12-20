@@ -3,10 +3,25 @@
     <header class="workspace-header">
         <div class="shell app-bar">
             <a class="brand" href="{{ url_for('index') }}">
-                <span class="brand-mark" aria-hidden="true"></span>BloodTransport
+                <span class="brand-mark" aria-hidden="true"></span>MediLink
             </a>
             <nav class="workspace-nav" aria-label="Workspace">
-                <a href="{{ url_for('index') }}" aria-current="page"><span class="workspace-dot" aria-hidden="true"></span>{{ role_labels[g.account.role] }} workspace</a>
+                {% if g.account.role == 'patient' %}
+                <a href="{{ url_for('care.profile') }}" {% if request.endpoint == 'care.profile' %}aria-current="page"{% endif %}>Profile</a>
+                <a href="{{ url_for('care.journal') }}" {% if request.endpoint == 'care.journal' %}aria-current="page"{% endif %}>Journal</a>
+                {% else %}
+                <a href="{{ url_for('index') }}"{% if request.blueprint not in ['workspace_tools', 'sample_registry', 'auth', 'care'] and g.account.role != 'administrator' %} aria-current="page"{% endif %}>{{ role_labels[g.account.role] }} workspace</a>
+                {% if g.account.role != 'administrator' %}
+                <a href="{{ url_for('workspace_tools.hub') }}"{% if request.blueprint == 'workspace_tools' %} aria-current="page"{% endif %}>Tools</a>
+                <a href="{{ url_for('sample_registry.shipments') }}"{% if request.blueprint == 'sample_registry' %} aria-current="page"{% endif %}>Samples</a>
+                {% endif %}
+                {% if g.account.role in ['administrator', 'dispatcher'] %}
+                <a href="{{ url_for('auth.review_applications') }}"{% if request.endpoint == 'auth.review_applications' %} aria-current="page"{% endif %}>Applications</a>
+                {% endif %}
+                {% endif %}
+                {% if g.account.role in ('patient', 'laboratory') %}
+                <a href="{{ url_for('care.results') }}" {% if request.endpoint == 'care.results' %}aria-current="page"{% endif %}>Results</a>
+                {% endif %}
             </nav>
             <form class="account-bar" action="{{ url_for('auth.logout') }}" method="post">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
