@@ -16,7 +16,7 @@
     </section>
     <section class="auth-panel" aria-labelledby="auth-heading">
         <div class="auth-card">
-            <h2 id="auth-heading">{{ "Set up your administrator account" if admin_setup else ("Choose your workspace" if setting_up else ("Apply for access" if registering else "Sign in")) }}</h2>
+            <h2 id="auth-heading">{{ "Set up your administrator account" if admin_setup else ("Choose your workspace" if setting_up else ("Create your account" if registering else "Sign in")) }}</h2>
             {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
             <form class="auth-form" method="post"{% if registering or setting_up %} enctype="multipart/form-data"{% endif %} action="{{ url_for('auth.setup_administrator' if admin_setup else ('auth.setup_role' if setting_up else ('auth.register' if registering else 'auth.login'))) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
