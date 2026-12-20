@@ -4,10 +4,10 @@ from contextlib import closing
 
 from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
-from .roles import role_required
+from .roles import can_view, role_required
 
 
-def add_care(app, accounts):
+def add_care(app, accounts, repository):
     care = Blueprint("care", __name__)
 
     def connect():
@@ -27,6 +27,9 @@ def add_care(app, accounts):
             CREATE TABLE IF NOT EXISTS results (
                 id INTEGER PRIMARY KEY, patient TEXT, issuer TEXT, test TEXT, value TEXT,
                 created TEXT DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS result_samples (
+                result_id INTEGER PRIMARY KEY, request_id TEXT, sample_code TEXT
             );
             CREATE TABLE IF NOT EXISTS shares (
                 result_id INTEGER, recipient TEXT, PRIMARY KEY(result_id, recipient)
@@ -97,6 +100,11 @@ def add_care(app, accounts):
     def results():
         user = g.account["username"]
         lab = g.account["role"] == "laboratory"
+        sample = None
+        if "sample" in request.args:
+            sample = repository.get(request.args["sample"])
+            if not lab or not sample or not can_view(g.account, sample) or sample.get("receipt_condition") != "accepted":
+                abort(404)
         if not lab and g.account["role"] != "patient":
             abort(403)
         with closing(connect()) as db, db:
@@ -111,14 +119,20 @@ def add_care(app, accounts):
                 elif not 1 <= len(test) <= 100 or not 1 <= len(value) <= 300:
                     flash("Enter the test name and result.")
                 else:
-                    db.execute("INSERT INTO results(patient, issuer, test, value) VALUES (?, ?, ?, ?)",
-                               (owner["username"], user, test, value))
+                    result = db.execute(
+                        "INSERT INTO results(patient, issuer, test, value) VALUES (?, ?, ?, ?)",
+                        (owner["username"], user, test, value),
+                    )
+                    if sample:
+                        db.execute("INSERT INTO result_samples VALUES (?, ?, ?)",
+                                   (result.lastrowid, sample["id"], sample["sample_code"]))
                     flash("Published to " + owner["username"] + ".")
                 return redirect(url_for("care.results"), 303)
 
             if lab:
                 rows = db.execute("""
-                    SELECT * FROM results WHERE issuer=? OR id IN
+                    SELECT results.*, sample_code FROM results LEFT JOIN result_samples ON id=result_id
+                    WHERE issuer=? OR id IN
                     (SELECT result_id FROM shares WHERE recipient=?) ORDER BY id DESC
                 """, (user, user)).fetchall()
             else:
@@ -130,7 +144,7 @@ def add_care(app, accounts):
                     WHERE patient=? ORDER BY recipient
                 """, (user,)):
                     access.setdefault(row["result_id"], []).append(row["recipient"])
-            return render_template("results.html", rows=rows, lab=lab, access=access)
+            return render_template("results.html", rows=rows, lab=lab, access=access, sample=sample)
 
     @care.post("/results/<int:result_id>/access")
     @role_required("patient")

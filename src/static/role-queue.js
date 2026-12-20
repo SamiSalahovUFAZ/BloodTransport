@@ -96,6 +96,11 @@ function renderCard(job) {
     if (!lab && job.status === "picked_up") actions.append(action("Mark as delivered", () => openDetails(job, true), ""));
     const view = action(lab && job.status === "delivered" ? "Review intake" : "View details", () => openDetails(job));
     actions.append(view);
+    if (lab && job.receipt_condition === "accepted") {
+        const link = node("a", "Publish result");
+        link.href = "/results?sample=" + encodeURIComponent(job.id);
+        actions.append(link);
+    }
     card.append(actions);
     return card;
 }

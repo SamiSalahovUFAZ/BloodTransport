@@ -4,6 +4,7 @@
 {% if lab %}
 <section>
     <h2>Publish a result</h2>
+    {% if sample %}<p>Accepted sample · <b>{{ sample.sample_code }}</b></p>{% endif %}
     <form method="post">
         {{ token() }}
         <label>Patient ID<input required name="patient" maxlength="32"></label>
@@ -22,6 +23,7 @@
         <h3>{{ row.test }} · {{ row.value }}</h3>
         {% if lab %}
         <p>Patient ID · {{ row.patient }}</p>
+        {% if row.issuer == g.account.username and row.sample_code %}<p>Sample · {{ row.sample_code }}</p>{% endif %}
         {% else %}
         {% for recipient in access.get(row.id, []) %}
         <form method="post" action="/results/{{ row.id }}/access">

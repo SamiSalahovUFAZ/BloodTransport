@@ -64,7 +64,7 @@ def create_app(database_path=None):
         SESSION_COOKIE_SECURE=environ.get("SESSION_COOKIE_SECURE") == "1",
     )
     add_auth(app, accounts)
-    add_care(app, accounts)
+    add_care(app, accounts, repository)
     app.jinja_env.globals["sample_types"] = SAMPLE_TYPES
 
     @app.get("/health")
