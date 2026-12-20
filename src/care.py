@@ -2,7 +2,7 @@ from datetime import date
 import sqlite3
 from contextlib import closing
 
-from flask import Blueprint, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
 from .roles import role_required
 
@@ -23,6 +23,13 @@ def add_care(app, accounts):
             CREATE TABLE IF NOT EXISTS visits (patient TEXT, day TEXT, doctor TEXT, notes TEXT);
             CREATE TABLE IF NOT EXISTS readings (
                 patient TEXT, day TEXT, weight REAL, pulse INTEGER, high INTEGER, low INTEGER
+            );
+            CREATE TABLE IF NOT EXISTS results (
+                id INTEGER PRIMARY KEY, patient TEXT, issuer TEXT, test TEXT, value TEXT,
+                created TEXT DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS shares (
+                result_id INTEGER, recipient TEXT, PRIMARY KEY(result_id, recipient)
             );
         """)
 
@@ -85,5 +92,66 @@ def add_care(app, accounts):
             readings = db.execute("SELECT * FROM readings WHERE patient=? ORDER BY day DESC, rowid DESC",
                                   (user,)).fetchall()
             return render_template("journal.html", visits=visits, readings=readings, today=today)
+
+    @care.route("/results", methods=["GET", "POST"])
+    def results():
+        user = g.account["username"]
+        lab = g.account["role"] == "laboratory"
+        if not lab and g.account["role"] != "patient":
+            abort(403)
+        with closing(connect()) as db, db:
+            if request.method == "POST":
+                if not lab:
+                    abort(403)
+                owner = accounts.find(request.form.get("patient", "").strip())
+                test = request.form.get("test", "").strip()
+                value = request.form.get("value", "").strip()
+                if not owner or owner["role"] != "patient":
+                    flash("Enter a valid patient username.")
+                elif not 1 <= len(test) <= 100 or not 1 <= len(value) <= 300:
+                    flash("Enter the test name and result.")
+                else:
+                    db.execute("INSERT INTO results(patient, issuer, test, value) VALUES (?, ?, ?, ?)",
+                               (owner["username"], user, test, value))
+                    flash("Published to " + owner["username"] + ".")
+                return redirect(url_for("care.results"), 303)
+
+            if lab:
+                rows = db.execute("""
+                    SELECT * FROM results WHERE issuer=? OR id IN
+                    (SELECT result_id FROM shares WHERE recipient=?) ORDER BY id DESC
+                """, (user, user)).fetchall()
+            else:
+                rows = db.execute("SELECT * FROM results WHERE patient=? ORDER BY id DESC", (user,)).fetchall()
+            access = {}
+            if not lab:
+                for row in db.execute("""
+                    SELECT result_id, recipient FROM shares JOIN results ON results.id=shares.result_id
+                    WHERE patient=? ORDER BY recipient
+                """, (user,)):
+                    access.setdefault(row["result_id"], []).append(row["recipient"])
+            return render_template("results.html", rows=rows, lab=lab, access=access)
+
+    @care.post("/results/<int:result_id>/access")
+    @role_required("patient")
+    def change_access(result_id):
+        with closing(connect()) as db, db:
+            row = db.execute("SELECT issuer FROM results WHERE id=? AND patient=?",
+                             (result_id, g.account["username"])).fetchone()
+            if not row:
+                abort(404)
+            target = accounts.find(request.form.get("recipient", "").strip())
+            action = request.form.get("action")
+            if not target or target["role"] != "laboratory" or target["username"] == row["issuer"]:
+                flash("Choose another laboratory by username.")
+            elif action == "share":
+                db.execute("INSERT OR IGNORE INTO shares VALUES (?, ?)", (result_id, target["username"]))
+                flash("Access granted to " + target["username"] + ".")
+            elif action == "revoke":
+                db.execute("DELETE FROM shares WHERE result_id=? AND recipient=?", (result_id, target["username"]))
+                flash("Access revoked.")
+            else:
+                abort(400)
+        return redirect(url_for("care.results"), 303)
 
     app.register_blueprint(care)
