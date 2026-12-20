@@ -4,6 +4,7 @@ from flask import g, jsonify
 
 
 ROLE_LABELS = {
+    "patient": "Patient",
     "dispatcher": "Dispatcher",
     "courier": "Courier",
     "laboratory": "Laboratory",

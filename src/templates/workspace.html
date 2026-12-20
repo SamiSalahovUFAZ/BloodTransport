@@ -3,10 +3,14 @@
     <header class="workspace-header">
         <div class="shell app-bar">
             <a class="brand" href="{{ url_for('index') }}">
-                <span class="brand-mark" aria-hidden="true"></span>BloodTransport
+                <span class="brand-mark" aria-hidden="true"></span>MediLink
             </a>
             <nav class="workspace-nav" aria-label="Workspace">
-                <a href="{{ url_for('index') }}" aria-current="page"><span class="workspace-dot" aria-hidden="true"></span>{{ role_labels[g.account.role] }} workspace</a>
+                {% if g.account.role == "patient" %}
+                <a href="/profile" {% if request.path == "/profile" %}aria-current="page"{% endif %}>Profile</a>
+                {% else %}
+                <a href="/" {% if request.path != "/results" %}aria-current="page"{% endif %}>BloodTransport</a>
+                {% endif %}
             </nav>
             <form class="account-bar" action="{{ url_for('auth.logout') }}" method="post">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

@@ -239,3 +239,17 @@ textarea { resize: vertical; }
     .account-avatar { display: none; }
     .plan-fields { grid-template-columns: 1fr; }
 }
+
+.workspace-nav a:not([aria-current]) { color: #c0d6ee; }
+.workspace-nav a:hover, .workspace-nav a[aria-current] { background: #314e70; color: white; }
+.care { padding-block: 2.5rem; overflow-wrap: anywhere; }
+.care small { color: var(--accent); font-weight: 700; letter-spacing: .1em; }
+.care h1 { margin: .5rem 0 1.6rem; font-size: 2rem; }
+.care-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr)); gap: 1.25rem; align-items: start; }
+.care section { background: white; border: 1px solid var(--rule); border-radius: 1rem; padding: 1.5rem; box-shadow: var(--shadow); }
+.care h2 { margin: 0 0 1rem; font-size: 1.25rem; }
+.care form, .care label { display: grid; gap: .6rem; }
+.care form { gap: 1rem; }
+.care input, .care textarea, .care select { width: 100%; min-width: 0; font: inherit; padding: .65rem; border: 1px solid var(--rule); border-radius: .5rem; }
+.care article { border-top: 1px solid var(--rule); padding-block: 1rem; }
+.care [role=status] { background: #dcebf8; padding: .8rem; border-radius: .5rem; }

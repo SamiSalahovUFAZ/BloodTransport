@@ -1,16 +1,16 @@
 {% extends "base.html" %}
-{% block title %}{{ "Choose a role" if setting_up else ("Create account" if registering else "Sign in") }} | BloodTransport{% endblock %}
+{% block title %}{{ "Choose a role" if setting_up else ("Create account" if registering else "Sign in") }} | MediLink{% endblock %}
 {% block layout %}
 <main class="auth-layout">
     <section class="auth-intro" aria-labelledby="brand-heading">
-        <p class="brand"><span class="brand-mark" aria-hidden="true"></span>BloodTransport</p>
+        <p class="brand"><span class="brand-mark" aria-hidden="true"></span>MediLink</p>
         <div>
-            <h1 id="brand-heading">Track every sample handoff.</h1>
-            <p>One workspace for dispatchers, couriers, and laboratory teams.</p>
+            <h1 id="brand-heading">Your health, in one place.</h1>
+            <p>A shared workspace for patients, labs and transport teams. Use fictional data only.</p>
         </div>
         <ol class="handoffs">
-            <li>Dispatcher <span>Create and assign requests</span></li>
-            <li>Courier <span>Record pickup and delivery</span></li>
+            <li>Patient <span>Manage your health profile</span></li>
+            <li>BloodTransport <span>Dispatch and deliver samples</span></li>
             <li>Laboratory <span>Review and confirm receipt</span></li>
         </ol>
     </section>
@@ -54,7 +54,7 @@
                 {% if registering %}
                     Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a>
                 {% else %}
-                    New to BloodTransport? <a href="{{ url_for('auth.register') }}">Create an account</a>
+                    New to MediLink? <a href="{{ url_for('auth.register') }}">Create an account</a>
                 {% endif %}
             </p>
             {% endif %}
