@@ -7,6 +7,7 @@ from flask import Flask, g, jsonify, redirect, render_template, request, url_for
 
 from .accounts import AccountRepository
 from .auth import add_auth
+from .care import add_care
 from .repository import TransportRequestRepository
 from .roles import SAMPLE_TYPES, can_view, role_required
 from .sample_registry import read_sample_receipts, register_sample_registry
@@ -66,6 +67,7 @@ def create_app(database_path=None):
         SESSION_COOKIE_SECURE=environ.get("SESSION_COOKIE_SECURE") == "1",
     )
     add_auth(app, accounts)
+    add_care(app, accounts, repository)
     app.jinja_env.globals["sample_types"] = SAMPLE_TYPES
     register_workspace_tools(app, repository)
     register_sample_registry(app, repository)
@@ -304,6 +306,8 @@ def create_app(database_path=None):
 
     @app.get("/")
     def index():
+        if g.account["role"] == "patient":
+            return redirect(url_for("care.profile"))
         if g.account["role"] == "administrator":
             return redirect(url_for("auth.review_applications"))
         if g.account["role"] == "courier":

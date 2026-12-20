@@ -1,6 +1,8 @@
-# BloodTransport
+# MediLink with BloodTransport
 
-BloodTransport is a Flask and SQLite application for demonstrating the handoff of a sample between a dispatcher, a courier, and a receiving laboratory.
+Course demo with fictional data only. Register as a patient to record visits, measurements and review individual results. Approved laboratories can publish from Results or an accepted sample. Patients can share and revoke one result at a time by laboratory username.
+
+For a mounted deployment, use deploy/wsgi.py with BLOODTRANSPORT_URL_PREFIX=/bloodtransport and the existing DATABASE_PATH. Back up SQLite before startup. If accounts lacks approval_status, the staff onboarding migration requires existing staff to reapply. Test on a copy before switching a live site.
 
 ## Run locally
 

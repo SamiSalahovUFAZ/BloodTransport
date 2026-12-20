@@ -109,6 +109,8 @@ def add_auth(app, accounts):
                     if is_api:
                         return jsonify(error="Your account is awaiting approval."), 403
                     return redirect(url_for("auth.application_status"))
+                if g.account["role"] == "patient" and request.blueprint != "care" and request.endpoint not in {"index", "auth.logout"}:
+                    abort(403)
                 if g.account["role"] == "administrator" and request.endpoint not in ADMIN_ENDPOINTS:
                     abort(403)
 
@@ -151,6 +153,8 @@ def add_auth(app, accounts):
     def role_selection():
         role = request.form.get("role", "")
         facility = request.form.get("facility", "").strip()
+        if role == "patient" and request.endpoint == "auth.register":
+            return role, None, None
         if role not in ROLE_LABELS:
             return role, facility, "Select a workspace role."
         if role == "laboratory" and not 1 <= len(facility) <= 100:
@@ -220,6 +224,10 @@ def add_auth(app, accounts):
             error = "The passwords do not match."
         elif role_error:
             error = role_error
+        elif role == "patient":
+            if accounts.create(username, generate_password_hash(password, method=PASSWORD_HASH_METHOD), role, None):
+                return sign_in(username)
+            error = "That username is already in use."
         else:
             try:
                 documents = read_documents(role)

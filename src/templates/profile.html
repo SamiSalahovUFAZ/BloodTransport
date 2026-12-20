@@ -1,0 +1,22 @@
+{% extends "care.html" %}
+{% block heading %}My profile{% endblock %}
+{% block cards %}
+<section>
+    <h2>Personal details</h2>
+    <form method="post">
+        {{ token() }}
+        <label>Full name<input name="name" required maxlength="80" value="{{ info.name }}"></label>
+        <label>Blood group<select name="blood">
+            <option value="">Unknown</option>
+            {% for group in groups %}<option {% if info.blood == group %}selected{% endif %}>{{ group }}</option>{% endfor %}
+        </select></label>
+        <label>Allergies<textarea name="allergies" maxlength="300">{{ info.allergies }}</textarea></label>
+        <button>Save profile</button>
+    </form>
+</section>
+<section>
+    <h2>Patient ID</h2>
+    <h3>{{ g.account.username }}</h3>
+    <p>Your username is your patient ID. Keep your password private.</p>
+</section>
+{% endblock %}
