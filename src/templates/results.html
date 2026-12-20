@@ -1,0 +1,46 @@
+{% extends "care.html" %}
+{% block heading %}Lab results{% endblock %}
+{% block cards %}
+{% if lab %}
+<section>
+    <h2>Publish a result</h2>
+    {% if sample %}<p>Accepted sample · <b>{{ sample.sample_code }}</b></p>{% endif %}
+    <form method="post">
+        {{ token() }}
+        <label>Patient ID<input required name="patient" maxlength="32"></label>
+        <label>Test name<input required name="test" maxlength="100"></label>
+        <label>Result with units<input required name="value" maxlength="300"></label>
+        <p>Check the patient username before publishing.</p>
+        <button>Publish result</button>
+    </form>
+</section>
+{% endif %}
+<section>
+    <h2>{{ "Published and shared with me" if lab else "My reports" }}</h2>
+    {% for row in rows %}
+    <article>
+        <small>{{ row.created[:10] }} · {{ row.issuer }}</small>
+        <h3>{{ row.test }} · {{ row.value }}</h3>
+        {% if lab %}
+        <p>Patient ID · {{ row.patient }}</p>
+        {% if row.issuer == g.account.username and row.sample_code %}<p>Sample · {{ row.sample_code }}</p>{% endif %}
+        {% else %}
+        {% for recipient in access.get(row.id, []) %}
+        <form method="post" action="{{ url_for('care.change_access', result_id=row.id) }}">
+            {{ token() }}<input type="hidden" name="recipient" value="{{ recipient }}">
+            <button class="secondary" name="action" value="revoke">Revoke access for {{ recipient }}</button>
+        </form>
+        {% endfor %}
+        <details><summary>Share this result</summary>
+            <form method="post" action="{{ url_for('care.change_access', result_id=row.id) }}">
+                {{ token() }}
+                <label>Laboratory username<input name="recipient" maxlength="32" required></label>
+                <p>The laboratory will see this result, your patient ID and the issuing lab.</p>
+                <button name="action" value="share">Grant access</button>
+            </form>
+        </details>
+        {% endif %}
+    </article>
+    {% else %}<p>No results yet.</p>{% endfor %}
+</section>
+{% endblock %}

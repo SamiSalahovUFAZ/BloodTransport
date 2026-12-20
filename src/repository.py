@@ -2,6 +2,7 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
+from .workflow import EDITABLE_STAGES
 from .transport_events import TransportEvent, publish_transport_event
 
 class TransportRequestRepository:
@@ -40,6 +41,8 @@ class TransportRequestRepository:
                 ("delivery_contact", "TEXT NOT NULL DEFAULT ''"),
                 ("instructions", "TEXT NOT NULL DEFAULT ''"),
                 ("revision", "INTEGER NOT NULL DEFAULT 0"),
+                ("picked_up_count", "INTEGER"),
+                ("received_count", "INTEGER"),
             ):
                 if name not in existing_columns:
                     connection.execute(
@@ -74,6 +77,60 @@ class TransportRequestRepository:
                 CREATE INDEX IF NOT EXISTS transport_incidents_by_request
                 ON transport_incidents (request_id, resolved_at)
             """)
+
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS shipment_samples (
+                    id TEXT PRIMARY KEY,
+                    request_id TEXT NOT NULL REFERENCES transport_requests(id),
+                    code TEXT NOT NULL COLLATE NOCASE,
+                    registered_by TEXT NOT NULL,
+                    registered_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    intake_status TEXT,
+                    intake_note TEXT,
+                    checked_by TEXT,
+                    checked_at TEXT,
+                    UNIQUE (request_id, code)
+                )
+            """)
+
+    def list_samples(self, request_id):
+        with closing(sqlite3.connect(self.database_path)) as connection:
+            connection.row_factory = sqlite3.Row
+            rows = connection.execute(
+                "SELECT * FROM shipment_samples WHERE request_id = ? ORDER BY rowid", (request_id,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def register_samples(self, job, entries, actor, revision):
+        if job["status"] not in EDITABLE_STAGES or revision != str(job["revision"]):
+            return "The shipment changed or has already left. Reload the manifest and try again."
+        with closing(sqlite3.connect(self.database_path)) as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            result = connection.execute(
+                "UPDATE transport_requests SET revision = revision + 1 WHERE id = ? AND revision = ?",
+                (job["id"], job["revision"]),
+            )
+            if not result.rowcount:
+                return "The shipment changed. Reload the manifest and try again."
+            count = connection.execute(
+                "SELECT COUNT(*) FROM shipment_samples WHERE request_id = ?", (job["id"],),
+            ).fetchone()[0]
+            if count + len(entries) > 100:
+                connection.rollback()
+                return "A shipment can contain at most 100 registered samples."
+            try:
+                connection.executemany(
+                    "INSERT INTO shipment_samples (id, request_id, code, registered_by) VALUES (?, ?, ?, ?)",
+                    [(sample_id, job["id"], code, actor) for sample_id, code in entries],
+                )
+            except sqlite3.IntegrityError:
+                connection.rollback()
+                return "One of these sample codes is already registered in this shipment."
+            publish_transport_event(connection, TransportEvent(
+                job["id"], job["status"], job["status"], actor,
+                f"Registered {len(entries)} samples in the shipment manifest.",
+            ))
+        return None
 
     @staticmethod
     def _request_from_row(row):
@@ -138,6 +195,7 @@ class TransportRequestRepository:
     def change_status(
         self, current, status, actor, *,
         courier_name=None, receipt_condition=None, receipt_note=None, note=None,
+        picked_up_count=None, pickup_issue=None, received_count=None, sample_receipts=(),
     ):
         request_id = current["id"]
         with closing(sqlite3.connect(self.database_path)) as connection, connection:
@@ -146,15 +204,24 @@ class TransportRequestRepository:
                 UPDATE transport_requests
                 SET status = ?, courier_name = COALESCE(?, courier_name),
                     receipt_condition = COALESCE(?, receipt_condition),
-                    receipt_note = COALESCE(?, receipt_note), revision = revision + 1
+                    receipt_note = COALESCE(?, receipt_note), picked_up_count = COALESCE(?, picked_up_count),
+                    received_count = COALESCE(?, received_count),
+                    revision = revision + 1
                 WHERE id = ? AND revision = ?
-            """, (status, courier_name, receipt_condition, receipt_note, request_id, current["revision"]))
+            """, (status, courier_name, receipt_condition, receipt_note, picked_up_count, received_count,
+                  request_id, current["revision"]))
 
             if result.rowcount != 1:
                 return None
 
+            connection.executemany("""
+                UPDATE shipment_samples
+                SET intake_status = ?, intake_note = ?, checked_by = ?, checked_at = CURRENT_TIMESTAMP
+                WHERE id = ? AND request_id = ?
+            """, [(outcome, detail, actor, sample_id, request_id) for outcome, detail, sample_id in sample_receipts])
+
             publish_transport_event(connection, TransportEvent(
-                request_id, current["status"], status, actor, note, receipt_condition, receipt_note,
+                request_id, current["status"], status, actor, note, receipt_condition, receipt_note, pickup_issue,
             ))
 
             row = connection.execute(
@@ -162,6 +229,29 @@ class TransportRequestRepository:
             ).fetchone()
 
         return self._request_from_row(row)
+
+    def assign_batch(self, entries, courier, actor):
+        results = []
+        with closing(sqlite3.connect(self.database_path)) as connection, connection:
+            connection.row_factory = sqlite3.Row
+            connection.execute("BEGIN IMMEDIATE")
+            for entry in entries:
+                request_id = entry["id"]
+                row = connection.execute(
+                    "SELECT status, revision FROM transport_requests WHERE id = ?", (request_id,),
+                ).fetchone()
+                if row is None or row["status"] != "pending" or row["revision"] != entry["revision"]:
+                    results.append({"id": request_id, "assigned": False, "reason": "Request changed or is no longer awaiting assignment."})
+                    continue
+                connection.execute("""
+                    UPDATE transport_requests SET status = 'assigned', courier_name = ?, revision = revision + 1
+                    WHERE id = ?
+                """, (courier, request_id))
+                publish_transport_event(connection, TransportEvent(
+                    request_id, "pending", "assigned", actor, note="Batch assignment: " + courier,
+                ))
+                results.append({"id": request_id, "assigned": True})
+        return results
 
     def history(self, request_id):
         with closing(sqlite3.connect(self.database_path)) as connection:
@@ -183,6 +273,16 @@ class TransportRequestRepository:
                 FROM transport_incidents
                 WHERE request_id = ? ORDER BY id DESC
             """, (request_id,)).fetchall()
+        return [dict(row) for row in rows]
+
+    def incident_feed(self):
+        with closing(sqlite3.connect(self.database_path)) as connection:
+            connection.row_factory = sqlite3.Row
+            rows = connection.execute("""
+                SELECT id, request_id, description, reported_by, reported_at, resolved_by, resolved_at
+                FROM transport_incidents
+                ORDER BY resolved_at IS NOT NULL, id DESC
+            """).fetchall()
         return [dict(row) for row in rows]
 
     def report_incident(self, request_id, description, actor):

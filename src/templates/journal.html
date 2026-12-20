@@ -1,0 +1,40 @@
+{% extends "care.html" %}
+{% block heading %}Health journal{% endblock %}
+{% macro entry(kind) %}
+    {{ token() }}
+    <input type="hidden" name="kind" value="{{ kind }}">
+    <label>Date<input type="date" name="day" value="{{ today }}" max="{{ today }}" required></label>
+{% endmacro %}
+{% block cards %}
+<section>
+    <h2>Doctor visits</h2>
+    <form method="post">
+        {{ entry("visit") }}
+        <label>Doctor and specialty<input name="doctor" maxlength="100" required></label>
+        <label>Notes and recommendations<textarea name="notes" maxlength="500"></textarea></label>
+        <button>Save visit</button>
+    </form>
+    <h3>Visit history</h3>
+    {% for visit in visits %}
+    <article><small>{{ visit.day }}</small><h3>{{ visit.doctor }}</h3>{{ visit.notes }}</article>
+    {% else %}Your first visit will appear here.{% endfor %}
+</section>
+<section>
+    <h2>Measurements</h2>
+    <form method="post">
+        {{ entry("reading") }}
+        <label>Weight (kg)<input name="weight" type="number" step="0.1" min="0.1" max="1000" required></label>
+        <label>Pulse (bpm)<input name="pulse" type="number" min="1" max="500" required></label>
+        <label>Systolic (mmHg)<input name="high" type="number" min="1" max="500" required></label>
+        <label>Diastolic (mmHg)<input name="low" type="number" min="1" max="500" required></label>
+        <button>Save measurements</button>
+    </form>
+    <h3>Reading history</h3>
+    {% if readings|length > 1 %}
+    <p>Weight change since previous entry <b>{{ "%+.1f"|format(readings[0].weight - readings[1].weight) }} kg</b></p>
+    {% endif %}
+    {% for r in readings %}
+    <article><small>{{ r.day }}</small><p>{{ r.weight }} kg · {{ r.pulse }} bpm · {{ r.high }}/{{ r.low }} mmHg</p></article>
+    {% else %}No measurements yet.{% endfor %}
+</section>
+{% endblock %}
