@@ -2,6 +2,7 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
+from .workflow import EDITABLE_STAGES
 from .transport_events import TransportEvent, publish_transport_event
 
 class TransportRequestRepository:
@@ -76,6 +77,60 @@ class TransportRequestRepository:
                 CREATE INDEX IF NOT EXISTS transport_incidents_by_request
                 ON transport_incidents (request_id, resolved_at)
             """)
+
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS shipment_samples (
+                    id TEXT PRIMARY KEY,
+                    request_id TEXT NOT NULL REFERENCES transport_requests(id),
+                    code TEXT NOT NULL COLLATE NOCASE,
+                    registered_by TEXT NOT NULL,
+                    registered_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    intake_status TEXT,
+                    intake_note TEXT,
+                    checked_by TEXT,
+                    checked_at TEXT,
+                    UNIQUE (request_id, code)
+                )
+            """)
+
+    def list_samples(self, request_id):
+        with closing(sqlite3.connect(self.database_path)) as connection:
+            connection.row_factory = sqlite3.Row
+            rows = connection.execute(
+                "SELECT * FROM shipment_samples WHERE request_id = ? ORDER BY rowid", (request_id,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def register_samples(self, job, entries, actor, revision):
+        if job["status"] not in EDITABLE_STAGES or revision != str(job["revision"]):
+            return "The shipment changed or has already left. Reload the manifest and try again."
+        with closing(sqlite3.connect(self.database_path)) as connection, connection:
+            connection.execute("BEGIN IMMEDIATE")
+            result = connection.execute(
+                "UPDATE transport_requests SET revision = revision + 1 WHERE id = ? AND revision = ?",
+                (job["id"], job["revision"]),
+            )
+            if not result.rowcount:
+                return "The shipment changed. Reload the manifest and try again."
+            count = connection.execute(
+                "SELECT COUNT(*) FROM shipment_samples WHERE request_id = ?", (job["id"],),
+            ).fetchone()[0]
+            if count + len(entries) > 100:
+                connection.rollback()
+                return "A shipment can contain at most 100 registered samples."
+            try:
+                connection.executemany(
+                    "INSERT INTO shipment_samples (id, request_id, code, registered_by) VALUES (?, ?, ?, ?)",
+                    [(sample_id, job["id"], code, actor) for sample_id, code in entries],
+                )
+            except sqlite3.IntegrityError:
+                connection.rollback()
+                return "One of these sample codes is already registered in this shipment."
+            publish_transport_event(connection, TransportEvent(
+                job["id"], job["status"], job["status"], actor,
+                f"Registered {len(entries)} samples in the shipment manifest.",
+            ))
+        return None
 
     @staticmethod
     def _request_from_row(row):
