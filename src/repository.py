@@ -195,7 +195,7 @@ class TransportRequestRepository:
     def change_status(
         self, current, status, actor, *,
         courier_name=None, receipt_condition=None, receipt_note=None, note=None,
-        picked_up_count=None, pickup_issue=None, received_count=None,
+        picked_up_count=None, pickup_issue=None, received_count=None, sample_receipts=(),
     ):
         request_id = current["id"]
         with closing(sqlite3.connect(self.database_path)) as connection, connection:
@@ -213,6 +213,12 @@ class TransportRequestRepository:
 
             if result.rowcount != 1:
                 return None
+
+            connection.executemany("""
+                UPDATE shipment_samples
+                SET intake_status = ?, intake_note = ?, checked_by = ?, checked_at = CURRENT_TIMESTAMP
+                WHERE id = ? AND request_id = ?
+            """, [(outcome, detail, actor, sample_id, request_id) for outcome, detail, sample_id in sample_receipts])
 
             publish_transport_event(connection, TransportEvent(
                 request_id, current["status"], status, actor, note, receipt_condition, receipt_note, pickup_issue,
