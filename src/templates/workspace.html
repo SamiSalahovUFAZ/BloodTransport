@@ -8,6 +8,7 @@
             <nav class="workspace-nav" aria-label="Workspace">
                 {% if g.account.role == "patient" %}
                 <a href="/profile" {% if request.path == "/profile" %}aria-current="page"{% endif %}>Profile</a>
+                <a href="/journal" {% if request.path == "/journal" %}aria-current="page"{% endif %}>Journal</a>
                 {% else %}
                 <a href="/" {% if request.path != "/results" %}aria-current="page"{% endif %}>BloodTransport</a>
                 {% endif %}
