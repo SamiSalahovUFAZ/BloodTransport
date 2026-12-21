@@ -12,6 +12,9 @@
                 {% else %}
                 <a href="/" {% if request.path != "/results" %}aria-current="page"{% endif %}>BloodTransport</a>
                 {% endif %}
+                {% if g.account.role in ("patient", "laboratory") %}
+                <a href="/results" {% if request.path == "/results" %}aria-current="page"{% endif %}>Results</a>
+                {% endif %}
             </nav>
             <form class="account-bar" action="{{ url_for('auth.logout') }}" method="post">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
