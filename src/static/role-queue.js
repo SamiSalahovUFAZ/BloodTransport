@@ -151,6 +151,24 @@ function render() {
     ]));
 }
 
+function renderIntakeTotals(visible) {
+    let waiting = 0;
+    let accepted = 0;
+    let partial = 0;
+    let issue = 0;
+    for (const job of visible) {
+        if (job.status === "delivered") waiting += 1;
+        if (job.receipt_condition === "accepted") accepted += 1;
+        if (job.receipt_condition === "partial") partial += 1;
+        if (job.receipt_condition === "issue") issue += 1;
+    }
+    id("intake-totals").textContent = [
+        waiting + " ready for intake",
+        accepted + " accepted",
+        partial + " partial",
+        issue + " received with issue",
+    ].join(" · ");
+}
 
 function encodeQueueCsv(rows) {
     return rows.map((row) => row.map((value) => {
@@ -192,25 +210,6 @@ function downloadRoleCsv(csv, filename) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function renderIntakeTotals(visible) {
-    let waiting = 0;
-    let accepted = 0;
-    let partial = 0;
-    let issue = 0;
-    for (const job of visible) {
-        if (job.status === "delivered") waiting += 1;
-        if (job.receipt_condition === "accepted") accepted += 1;
-        if (job.receipt_condition === "partial") partial += 1;
-        if (job.receipt_condition === "issue") issue += 1;
-    }
-    id("intake-totals").textContent = [
-        waiting + " ready for intake",
-        accepted + " accepted",
-        partial + " partial",
-        issue + " received with issue",
-    ].join(" · ");
-}
-
 async function refresh() {
     jobs = (await api(endpoint)).requests;
     render();
@@ -234,6 +233,25 @@ async function perform(work, error) {
     }
 }
 
+function updatePickupCount(form) {
+    const job = jobs.find((item) => item.id === selectedId);
+    const field = form.elements.picked_up_count;
+    const note = form.elements.note;
+    const summary = id("pickup-count-summary");
+    const pickup = job?.status === "assigned";
+    const entered = field.valueAsNumber;
+    const validCount = pickup && field.validity.valid;
+    const mismatch = validCount && entered !== job.container_count;
+
+    summary.hidden = !pickup;
+    note.required = mismatch;
+    note.setCustomValidity(mismatch && !note.value.trim() ? "Explain why the pickup count differs from the plan." : "");
+    if (pickup) {
+        const actual = validCount ? entered : "—";
+        const instruction = mismatch ? " Add a handoff note explaining the difference." : "";
+        summary.textContent = "Planned: " + job.container_count + " · Entered: " + actual + "." + instruction;
+    }
+}
 
 function updateReceiptCount(form) {
     const job = jobs.find((item) => item.id === selectedId);
@@ -292,6 +310,7 @@ async function loadDetails() {
         count.disabled = !pickup;
         count.required = pickup;
         if (pickup && !count.value) count.value = job.container_count;
+        updatePickupCount(id("handoff-form"));
         id("handoff-submit").textContent = job.status === "assigned" ? "Confirm pickup" : "Confirm delivery";
     }
     const data = await api(endpoint + "/" + job.id + "/history");
@@ -376,6 +395,9 @@ if (lab) {
     });
 } else {
     const form = id("handoff-form");
+    for (const name of ["picked_up_count", "note"]) {
+        form.elements[name].addEventListener("input", () => updatePickupCount(form));
+    }
     form.elements.note.addEventListener("input", () => {
         const job = jobs.find((item) => item.id === selectedId);
         if (!job) return;

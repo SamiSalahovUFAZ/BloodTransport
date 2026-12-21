@@ -17,6 +17,7 @@ check:
 	node --check src/static/dispatcher.js
 	node --check src/static/role-queue.js
 	node --test tests/js/*.test.mjs
+	node --check src/static/workspace-tools.js
 	$(MAKE) test
 
 up:
