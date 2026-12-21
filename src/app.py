@@ -310,8 +310,7 @@ def create_app(database_path=None):
             return redirect(url_for("care.profile"))
         if g.account["role"] == "administrator":
             return redirect(url_for("auth.review_applications"))
-        if g.a
-        ccount["role"] == "courier":
+        if g.account["role"] == "courier":
             return redirect(url_for("courier_dashboard"))
         if g.account["role"] == "laboratory":
             return redirect(url_for("laboratory_dashboard"))
