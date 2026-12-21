@@ -289,14 +289,27 @@ function localDateTime(value) {
 function openPlan(job = null) {
     editing = job;
     const form = byId("request-form");
+    form.elements.destination.querySelector("[data-previous-destination]")?.remove();
     form.reset();
     showError(form.querySelector("[data-error]"));
     byId("request-title").textContent = job ? "Edit transport request" : "New transport request";
     form.querySelector('button[type="submit"]').textContent = job ? "Save changes" : "Create request";
     if (job) {
-        for (const field of ["sample_code", "origin", "destination", "sample_type", "priority",
+        for (const field of ["sample_code", "origin", "sample_type", "priority",
             "container_count", "pickup_contact", "delivery_contact", "instructions"]) {
             form.elements[field].value = job[field] ?? "";
+        }
+        const destination = form.elements.destination;
+        const match = Array.from(destination.options).find((option) =>
+            option.value.toLowerCase() === job.destination.toLowerCase());
+        if (match) {
+            destination.value = match.value;
+        } else {
+            const previous = element("option", job.destination + " (previous destination)");
+            previous.value = job.destination;
+            previous.dataset.previousDestination = "";
+            destination.append(previous);
+            destination.value = job.destination;
         }
         for (const field of ["pickup_at", "due_at"]) {
             if (job[field]) form.elements[field].value = localDateTime(job[field]);
