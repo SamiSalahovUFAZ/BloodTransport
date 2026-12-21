@@ -103,7 +103,7 @@
             </select>
         </label>
         {% if not directory.laboratories %}
-        <p class="muted" id="laboratory-directory-hint">Register a laboratory account, then reload this page to select it.</p>
+        <p class="muted" id="laboratory-directory-hint">Approve a laboratory application, then reload this page to select it.</p>
         {% endif %}
         <label>Sample type
             <select name="sample_type" required><option value="">Choose type</option>{% for key, label in sample_types.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
@@ -131,7 +131,7 @@
         <label>Courier
             <select name="courier_name" required><option value="">Choose a registered courier</option>{% for courier in directory.couriers %}<option value="{{ courier }}">{{ courier }}</option>{% endfor %}</select>
         </label>
-        {% if not directory.couriers %}<p class="muted">A courier must register before they can be assigned.</p>{% endif %}
+        {% if not directory.couriers %}<p class="muted">A courier must be approved before they can be assigned.</p>{% endif %}
         <p class="error" data-error role="alert" hidden></p>
         <button type="submit">Save assignment</button>
     </form>

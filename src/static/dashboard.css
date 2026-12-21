@@ -298,3 +298,7 @@ textarea { resize: vertical; }
     .label-page .operations-heading { display: none; }
     .print-label { break-inside: avoid; }
 }
+
+#documents-fields { grid-template-columns: 1fr; }
+#documents-fields .hint { margin: 0; }
+.application-cards { padding: 0; }

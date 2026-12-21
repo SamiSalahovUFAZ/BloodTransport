@@ -1,0 +1,35 @@
+{% extends "workspace.html" %}
+{% block title %}Registration applications | BloodTransport{% endblock %}
+{% block content %}
+<main class="shell operations">
+    <header class="operations-heading"><div>
+        <h1>Registration applications</h1>
+        <p>{{ "Approve dispatcher access." if g.account.role == "administrator" else "Review courier and laboratory documents." }}</p>
+    </div></header>
+    {% if error %}<p role="alert" class="error">{{ error }}</p>{% endif %}
+    <div class="role-cards application-cards">
+        {% for applicant in applications %}
+        <article>
+            <h2>{{ applicant.username }}</h2>
+            <p>{{ role_labels[applicant.role] }}{% if applicant.facility %} · {{ applicant.facility }}{% endif %}</p>
+            {% if applicant.documents %}
+            <ul class="tool-list">
+                <li><a href="{{ url_for('auth.download_document', username=applicant.username, kind='authorization') }}">Download authorization PDF</a></li>
+                <li><a href="{{ url_for('auth.download_document', username=applicant.username, kind='license') }}">Download licence PDF</a></li>
+            </ul>
+            {% endif %}
+            <form method="post" class="dialog-form" action="{{ url_for('auth.decide_application', username=applicant.username) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label>Decision note <textarea name="note" maxlength="500" rows="2" placeholder="Required for rejection"></textarea></label>
+                <div class="row-actions">
+                    <button name="decision" value="approved" type="submit">Approve</button>
+                    <button class="secondary" name="decision" value="rejected" type="submit">Reject</button>
+                </div>
+            </form>
+        </article>
+        {% else %}
+        <p class="queue queue-message">No pending applications.</p>
+        {% endfor %}
+    </div>
+</main>
+{% endblock %}
