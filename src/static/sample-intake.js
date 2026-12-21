@@ -3,6 +3,31 @@ const error = document.querySelector("#sample-intake-error");
 const csrf = document.querySelector('meta[name="csrf-token"]').content;
 const submit = form.querySelector('button[type="submit"]');
 
+const scan = document.querySelector("#sample-scan-input");
+const scanResult = document.querySelector("#sample-scan-result");
+
+function findSample() {
+    const value = scan.value.trim();
+    const target = value.match(/\/samples\/scan\/[^/]+\/([a-f0-9-]{36})$/i);
+    const fields = Array.from(form.querySelectorAll("[data-sample-id]"));
+    const entry = fields.find((row) => target
+        ? row.dataset.sampleId === target[1].toLowerCase()
+        : row.dataset.sampleCode.toLowerCase() === value.toLowerCase());
+    if (!entry) {
+        scanResult.textContent = "No matching sample in this shipment.";
+        return;
+    }
+    scanResult.textContent = "Found " + entry.dataset.sampleCode + ".";
+    entry.querySelector('[name="sample_status"]').focus();
+}
+
+document.querySelector("#sample-scan-find").addEventListener("click", findSample);
+scan.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    findSample();
+});
+
 form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const sampleReceipts = Array.from(form.querySelectorAll("[data-sample-id]"), (entry) => ({

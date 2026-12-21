@@ -303,6 +303,7 @@ function openPlan(job = null) {
 function openDetails(job) {
     activeRequestId = job.id;
     byId("detail-heading").textContent = "Sample " + job.sample_code;
+    byId("dispatcher-manifest").href = "/samples/shipments/" + encodeURIComponent(job.id);
     byId("detail-route").textContent = job.origin + " → " + job.destination;
     if (job.receipt_condition) {
         const outcomes = {accepted: "Receipt accepted", issue: "Received with issue", partial: "Partial receipt"};

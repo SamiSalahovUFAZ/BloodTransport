@@ -12,7 +12,11 @@
         {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
         {% if can_receive and samples %}
         <form id="sample-intake" class="dialog-form" data-receipt-url="{{ url_for('receive_transport_request', request_id=job.id) }}" data-revision="{{ job.revision }}">
-            <p>Scan a sample label to jump to its entry. Enter a separate outcome for every sample.</p>
+            <label>Find a sample by code or QR link
+                <input id="sample-scan-input" type="text" autocomplete="off" maxlength="300">
+            </label>
+            <div><button id="sample-scan-find" type="button" class="secondary">Find sample</button></div>
+            <p id="sample-scan-result" role="status"></p>
             {% include "samples/_entries.html" %}
             <h3>Shipment receipt</h3>
             <label>Containers accepted <input name="received_count" type="number" min="0" max="{{ expected }}" value="{{ expected }}" required></label>
