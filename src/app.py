@@ -310,7 +310,8 @@ def create_app(database_path=None):
             return redirect(url_for("care.profile"))
         if g.account["role"] == "administrator":
             return redirect(url_for("auth.review_applications"))
-        if g.account["role"] == "courier":
+        if g.a
+        ccount["role"] == "courier":
             return redirect(url_for("courier_dashboard"))
         if g.account["role"] == "laboratory":
             return redirect(url_for("laboratory_dashboard"))
@@ -327,6 +328,15 @@ def create_app(database_path=None):
         if g.account["role"] != "laboratory":
             return redirect(url_for("index"))
         return render_template("laboratory.html")
+    @app.before_request
+    def demo_login_outage():
+        if (
+            request.host == "medilink-ue606.onrender.com"
+            and request.path == "/login"
+        ):
+            app.logger.error("UE606 demo: sign-in unavailable")
+            return "Sign-in temporarily unavailable", 503
+
 
     return app
 
