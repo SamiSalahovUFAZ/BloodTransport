@@ -11,22 +11,19 @@ MediLink is a Flask and SQLite course project. Patients record visits and measur
 
 Use fictional data only, including staff documents. The Render demo uses temporary SQLite storage. Records can disappear on restart or redeployment. A sleeping service can take a moment to start.
 
-## Video and chapter index
+## Video Presentation – Timestamps
 
 [Recording guide and demonstration commands](docs/RECORDING.md)
 
-Recording pending. The times below are rehearsal targets and must be checked against the final recording.
-
-| Start | Segment | Evidence |
-| --- | --- | --- |
-| 00:00 | Introduction | Team, problem and pipeline |
-| 00:45 | PW1–2 | Branches, pull requests, commits and routes |
-| 02:05 | PW2, PW5 | Local Flask app, Docker build and run |
-| 03:45 | PW3 | Passing tests, deliberate failure, repair |
-| 05:05 | Design patterns | Repository and Observer |
-| 06:20 | PW4, PW6, PW7 | Branch, CI, merge, GHCR, live change on Render |
-| 10:40 | PW8 | Incident, Render logs, UptimeRobot, rollback and recovery |
-| 13:45 | Wrap-up | Contributions and lessons learned |
+| Start | Segment |
+| --- | --- |
+| 00:00 | Introduction |
+| 01:13 | Repository Tour (PW#1–PW#2) |
+| 02:33 | Application and Docker (PW#2, PW#5) |
+| 04:09 | Unit Tests (PW#3) |
+| 05:24 | Design Patterns |
+| 06:38 | Commit to Production (PW#4, PW#6, PW#7) |
+| 11:19 | Failure and Recovery (PW#8) |
 
 ## Delivery pipeline
 
